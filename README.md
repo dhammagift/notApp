@@ -2,21 +2,24 @@
 
 **Not App is not a launcher** — it's a smart shortcut container: one home-screen icon that opens your personal list of apps, URLs, and custom intents. Configure it once, tap it endlessly.
 
-<a href="https://play.google.com/store/apps/details?id=gift.dhamma.noapp&hl=en"><img alt="Get it on Google Play" src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" height="80"/></a> <a href="https://f-droid.org/en/packages/gift.dhamma.noapp.droid/"><img alt="Get it on F-Droid" src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png" height="80"/></a>
+<a href="https://play.google.com/store/apps/details?id=gift.dhamma.noapp&hl=en"><img alt="Get it on Google Play" src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" height="80"/></a> <a href="https://f-droid.org/en/packages/gift.dhamma.noapp.droid/"><img alt="Get it on F-Droid" src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png" height="80"/></a> <a href="https://github.com/dhammagift/notApp/releases/latest"><img alt="Get it on GitHub" src="icons/get-it-on-github.png" height="80"/></a>
 
 <a href="https://play.google.com/store/apps/details?id=gift.dhamma.noapp&hl=en"><img alt="Not App on Google Play" src="icons/notApp-android.jpg" height="350"/></a>
 
-## Two copies side by side
+## Three copies side by side
 
-GitHub releases carry **Not App Git** (`gift.dhamma.noapp.git`): the same app under its own package and name. It installs next to the
-Google Play app (`gift.dhamma.noapp`), not over it, and keeps its own settings and shortcut list - handy for two setups on one phone.
-Use Settings → export / import to move a list from one to the other.
+Not App comes from three places, and each is its own app with its own package and name. They install next to each other,
+not over each other, and each keeps its own settings and shortcut list - handy for up to three setups on one phone.
+Use Settings → export / import to move a list from one to another.
 
-[F-Droid](https://f-droid.org/en/packages/gift.dhamma.noapp.droid/) carries **Not App Droid** (`gift.dhamma.noapp.droid`), built by F-Droid
-from this source: a third package, so it too installs next to the other two. It has no "Rate app" row - F-Droid has no ratings.
+| Where | App | Package |
+|---|---|---|
+| [Google Play](https://play.google.com/store/apps/details?id=gift.dhamma.noapp&hl=en) | **Not App** | `gift.dhamma.noapp` |
+| [F-Droid](https://f-droid.org/en/packages/gift.dhamma.noapp.droid/) | **Not App Droid** - built by F-Droid from this source; no "Rate app" row, F-Droid has no ratings | `gift.dhamma.noapp.droid` |
+| [GitHub releases](https://github.com/dhammagift/notApp/releases/latest) | **Not App Git** | `gift.dhamma.noapp.git` |
 
-So each release has two files, on purpose: `NotApp-git.apk` is Not App Git, the one to install from here; `NotApp.aab` is the
-bundle that goes to Google Play (a phone does not install it). Different name and package are a feature, not a mistake.
+So each GitHub release has two files, on purpose: `NotApp-git.apk` is Not App Git, the one to install from here; `NotApp.aab` is the
+bundle that goes to Google Play (a phone does not install it). Different names and packages are a feature, not a mistake.
 
 ## What is Not App?
 
