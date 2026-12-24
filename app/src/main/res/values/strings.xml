@@ -105,13 +105,13 @@
     <string name="mode_demo_opened">Opened: %1$s</string>
     <string name="config_mode_dialog_title">Choose mode</string>
     <string name="config_mode_list_desc">I open the shortcut list. Long-press my icon and I\'ll show you the first 4 items as shortcuts right away.</string>
-    <string name="config_mode_direct_desc">I launch your first item right away.</string>
+    <string name="config_mode_direct_desc">I launch your starred item right away.</string>
     <!-- The word rendered bold AND in the alert colour; the suffix right after it is bold only, and the
          tail is ordinary text. Split this way so the emphasis can be exact in every language. -->
     <string name="config_mode_direct_desc_settings">Settings</string>
     <string name="config_mode_direct_desc_settings_suffix">are behind a long-press on my icon</string>
     <string name="config_mode_direct_desc_tail">(or turn on \"Use all shortcut slots\" to give that slot to a real item and open Settings from the gear instead).</string>
-    <string name="config_mode_mix_desc">I launch your first item right away and also show the list of the rest. Long-press my icon and I\'ll show the first 4 items as shortcuts.</string>
+    <string name="config_mode_mix_desc">I launch your starred item right away and also show the list of the rest. Long-press my icon and I\'ll show the first 4 items as shortcuts.</string>
     <string name="config_fill">Fill</string>
     <string name="config_settings_desc">Settings</string>
     <string name="config_add_item_desc">Add item</string>

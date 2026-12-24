@@ -104,13 +104,13 @@
     <string name="mode_demo_opened">Открыто: %1$s</string>
     <string name="config_mode_dialog_title">Выбор режима</string>
     <string name="config_mode_list_desc">Я открываю список ярлыков. А если долго удержите мою иконку — сразу покажу первые 4 ярлыка как шорткаты.</string>
-    <string name="config_mode_direct_desc">Я сразу открываю первый ярлык.</string>
+    <string name="config_mode_direct_desc">Я сразу открываю ярлык со звёздочкой.</string>
     <!-- Слово показывается жирным И цветом-акцентом; следующий за ним суффикс — только жирным, хвост —
          обычным текстом. Разделено так, чтобы акцент был точным в любом языке. -->
     <string name="config_mode_direct_desc_settings">Настройки</string>
     <string name="config_mode_direct_desc_settings_suffix">— по долгому нажатию на мою иконку</string>
     <string name="config_mode_direct_desc_tail">(или включите «Использовать все слоты», чтобы отдать этот слот ярлыку, а настройки открывать шестерёнкой).</string>
-    <string name="config_mode_mix_desc">Я сразу открываю первый ярлык и одновременно показываю список остальных. Долгим нажатием покажу первые 4 ярлыка как шорткаты.</string>
+    <string name="config_mode_mix_desc">Я сразу открываю ярлык со звёздочкой и одновременно показываю список остальных. Долгим нажатием покажу первые 4 ярлыка как шорткаты.</string>
     <string name="config_fill">Заполнить</string>
     <string name="config_settings_desc">Настройки</string>
     <string name="config_add_item_desc">Добавить ярлык</string>
@@ -125,8 +125,8 @@
     <string name="config_cleared_named">Очищено \"%1$s\"</string>
     <string name="config_removed_plain">Удалено: %1$s</string>
 
-    <!-- Звёздочка — пункт, который открывается обычным тапом (в режимах Mix и Direct это первый
-         пункт, поэтому тап по звёздочке поднимает строку наверх). Ракета — пункт, который
+    <!-- Звёздочка — пункт, который открывается обычным тапом (в режимах Mix и Direct; ставится на любой
+         пункт, порядок не меняется). Ракета — пункт, который
          запускает плитка в шторке; на порядок она не влияет. -->
     <string name="config_main_marker">Главный пункт, открывается обычным тапом</string>
     <string name="config_tile_marker">Запускается плиткой в шторке</string>
