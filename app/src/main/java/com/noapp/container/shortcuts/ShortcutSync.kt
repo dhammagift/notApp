@@ -83,7 +83,7 @@ object ShortcutSync {
     // with it — this OS integration can fail in ways specific to a given device/launcher that
     // are impossible to fully predict, so every call is defensive, same as the rest of this
     // package (ActionDispatcher, GearOverlayService) already treats its own OS calls.
-    fun sync(context: Context, mode: AppMode, slots: List<ShortcutSlot>, useAllSlotsInDirectMode: Boolean = false) {
+    fun sync(context: Context, mode: AppMode, slots: List<ShortcutSlot>, useAllSlotsInDirectMode: Boolean = false, mainIndex: Int = 0) {
         val appContext = context.applicationContext
         val snapshot = slots.toList()
         executor.execute {
@@ -97,8 +97,8 @@ object ShortcutSync {
 
                 val shortcuts = when (mode) {
                     AppMode.DIRECT -> {
-                        val mainConfigured = snapshot.getOrNull(0)?.isConfigured == true
-                        val auxSlots = snapshot.filter { it.id != 0 && it.isConfigured }
+                        val mainConfigured = snapshot.getOrNull(mainIndex)?.isConfigured == true
+                        val auxSlots = snapshot.filter { it.id != mainIndex && it.isConfigured }
                         buildList {
                             if (mainConfigured && !useAllSlotsInDirectMode && budget >= 1) add(configureShortcut(appContext, component))
                             addAll(auxSlots.take((budget - size).coerceAtLeast(0)).map { pinShortcutFor(appContext, it, component) })
@@ -108,7 +108,7 @@ object ShortcutSync {
                         snapshot.filter { it.isConfigured }.take(budget).map { pinShortcutFor(appContext, it, component) }
                     }
                     AppMode.MIX -> {
-                        snapshot.filter { it.id != 0 && it.isConfigured }.take(budget).map { pinShortcutFor(appContext, it, component) }
+                        snapshot.filter { it.id != mainIndex && it.isConfigured }.take(budget).map { pinShortcutFor(appContext, it, component) }
                     }
                 }
                 // Full replace each time: always under budget by construction, no drift bookkeeping needed.

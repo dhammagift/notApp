@@ -60,7 +60,11 @@ data class AppConfig(
     // touching the order, and it stays on that row when the list is reordered or reloaded. Editing
     // that row's target to something else drops the assignment — which is the honest outcome, since
     // the tile would otherwise launch something the user never pointed it at.
-    val tileSlot: String = TILE_NONE
+    val tileSlot: String = TILE_NONE,
+    // DIRECT/MIX: which row a plain tap launches (the star), as a ShortcutSlot.targetKey like
+    // tileSlot, so the star sits on any row without touching the order. Empty, or a target no row
+    // has any more, means the first row: the behaviour before the star could move.
+    val mainSlot: String = ""
 ) {
     companion object {
         /**

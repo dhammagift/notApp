@@ -53,6 +53,7 @@ object ConfigStore {
             .put("showRecentApps", config.showRecentApps)
             .put("theme", config.theme.name)
             .put("tileSlot", config.tileSlot)
+            .put("mainSlot", config.mainSlot)
             .toString()
     }
 
@@ -105,7 +106,8 @@ object ConfigStore {
             showRecentApps = root.optBoolean("showRecentApps", false),
             theme = runCatching { AppTheme.valueOf(root.optString("theme", AppTheme.SYSTEM.name)) }
                 .getOrDefault(AppTheme.SYSTEM),
-            tileSlot = root.optString("tileSlot", AppConfig.TILE_NONE)
+            tileSlot = root.optString("tileSlot", AppConfig.TILE_NONE),
+            mainSlot = root.optString("mainSlot", "")
         )
     }
 
