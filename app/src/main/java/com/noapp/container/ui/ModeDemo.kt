@@ -108,6 +108,7 @@ import com.noapp.container.icon.enabledLauncherComponent
 import com.noapp.container.icon.monogramBitmap
 import com.noapp.container.model.AppMode
 import com.noapp.container.model.ShortcutSlot
+import com.noapp.container.model.mainIndex
 import com.noapp.container.recents.RecentApp
 import com.noapp.container.recents.RecentApps
 import kotlinx.coroutines.Dispatchers
@@ -147,9 +148,12 @@ fun ModeDemo(
     peekBubbleReturns: Boolean,
     onOpenSetting: (SettingsSpot?) -> Unit,
     narrowSheet: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // AppConfig.mainSlot: the starred item, the one a plain tap opens in Direct and Mix.
+    mainSlot: String = ""
 ) {
     val items = if (slots.isEmpty()) List(PLACEHOLDER_ROWS) { ShortcutSlot(id = it) } else slots
+    val mainIdx = slots.mainIndex(mainSlot)
     val context = LocalContext.current
     var recentApps by remember { mutableStateOf<List<RecentApp>>(emptyList()) }
     // The sheet's own rule: the strip appears when the setting is on AND usage access was granted.
@@ -229,10 +233,10 @@ fun ModeDemo(
                     // whatever the panel had to say.
                     DemoIconBlock(
                         mode = mode,
-                        target = items[0],
+                        target = items[mainIdx],
                         onShowShortcuts = { menuShown = true },
                         onTap = {
-                            // List and Mix both open the list on a tap: Mix launches the first item AND
+                            // List and Mix both open the list on a tap: Mix launches the starred item AND
                             // shows the list over it (a collapsed list comes back, an open one dips).
                             if (mode == AppMode.LIST || mode == AppMode.MIX) {
                                 collapsed = false
@@ -308,7 +312,7 @@ fun ModeDemo(
                         // Mix: the same list, of everything after the item a tap launches.
                         AppMode.MIX -> Box(Modifier.fillMaxSize()) {
                             DemoSheet(
-                                items = items.drop(1),
+                                items = items.filterIndexed { i, _ -> i != mainIdx },
                                 startNumber = 2,
                                 recentApps = recentApps,
                                 recentsOff = !showRecentApps,
@@ -364,6 +368,7 @@ fun ModeDemo(
                             mode = mode,
                             slots = slots,
                             useAllSlotsInDirectMode = useAllSlotsInDirectMode,
+                            mainIdx = mainIdx,
                             onOpenSettings = {
                                 menuShown = false
                                 onOpenSetting(null)
@@ -964,17 +969,18 @@ fun ShortcutMenuOverlay(
     useAllSlotsInDirectMode: Boolean,
     onOpenSettings: () -> Unit,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    mainIdx: Int = 0
 ) {
     val configured = slots.filter { it.isConfigured }
     val empty = configured.isEmpty()
     val realRows = when {
         empty -> List(SHORTCUT_MENU_ROWS) { ShortcutSlot(id = it) }
         mode == AppMode.LIST -> configured
-        // DIRECT and MIX both leave slot 0 out: a plain tap already launches it.
-        else -> configured.filter { it.id != 0 }
+        // DIRECT and MIX both leave the starred item out: a plain tap already launches it.
+        else -> configured.filter { it.id != mainIdx }
     }
-    val mainConfigured = empty || slots.getOrNull(0)?.isConfigured == true
+    val mainConfigured = empty || slots.getOrNull(mainIdx)?.isConfigured == true
     val showConfigure = mode == AppMode.DIRECT && !useAllSlotsInDirectMode && mainConfigured
     val entries: List<ShortcutSlot?> =
         (if (showConfigure) listOf<ShortcutSlot?>(null) else emptyList()) +

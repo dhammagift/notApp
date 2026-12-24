@@ -197,7 +197,8 @@ private fun ModePickerDialog(
     onOpenSetting: (SettingsSpot?) -> Unit,
     slots: List<ShortcutSlot>,
     onModeSelected: (AppMode) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    mainSlot: String = ""
 ) {
     val context = LocalContext.current
     var pendingMode by remember { mutableStateOf<AppMode?>(null) }
@@ -328,7 +329,8 @@ private fun ModePickerDialog(
                                 onOpenSetting(spot)
                             },
                             narrowSheet = wideLandscape,
-                            modifier = demoModifier.riseInOnAppear(3, baseDelayMillis = 120)
+                            modifier = demoModifier.riseInOnAppear(3, baseDelayMillis = 120),
+                            mainSlot = mainSlot
                         )
                     }
                     if (wideLandscape) {
@@ -540,7 +542,8 @@ fun ConfigScreen(
                             // bottom is the whole point of it, and it can only show a mode once that
                             // mode IS the current one. Closing is the ✕ or Back, nothing else.
                             onModeSelected = onModeChanged,
-                            onDismiss = { modeDialogVisible = false }
+                            onDismiss = { modeDialogVisible = false },
+                            mainSlot = mainSlot
                         )
                     }
                     TextButton(onClick = { showFillDialog = true }) { Text(stringResource(R.string.config_fill)) }
