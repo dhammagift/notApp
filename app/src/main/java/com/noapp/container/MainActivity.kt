@@ -239,6 +239,9 @@ class MainActivity : ComponentActivity() {
                         onSlotsChanged = { updated ->
                             slots.clear()
                             slots.addAll(updated)
+                            // The starred item is gone (deleted or retargeted): the star falls to the first
+                            // row for good, instead of jumping back if that app is added again later.
+                            if (mainSlot.isNotEmpty() && updated.none { it.targetKey == mainSlot }) mainSlot = ""
                             persist()
                         },
                         onModeChanged = { newMode ->
