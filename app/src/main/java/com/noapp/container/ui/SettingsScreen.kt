@@ -30,6 +30,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -395,9 +397,20 @@ fun SettingsScreen(
             // All three rows below stay visible in every mode (not just the mode they affect) so
             // Settings doesn't change shape as you switch modes — each one's own copy says which
             // mode(s) it works in instead.
+            // Each switch row toggles from anywhere on it, as in Android's own settings: the Switch only
+            // shows the state, the row (one "switch" for TalkBack) does what the Switch used to.
+            val onUseAllSlots: (Boolean) -> Unit = { turningOn ->
+                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                when {
+                    !turningOn -> onUseAllSlotsInDirectModeChanged(false)
+                    AndroidSettings.canDrawOverlays(context) -> onUseAllSlotsInDirectModeChanged(true)
+                    else -> showOverlayExplainer = true
+                }
+            }
             ListItem(
                 modifier = Modifier
-                    .onGloballyPositioned { useAllSlotsY = it.positionInParent().y.toInt() },
+                    .onGloballyPositioned { useAllSlotsY = it.positionInParent().y.toInt() }
+                    .toggleable(value = config.useAllSlotsInDirectMode, role = Role.Switch, onValueChange = onUseAllSlots),
                 colors = ListItemDefaults.colors(
                     containerColor = spotlightFlash(if (spotlight == SettingsSpot.USE_ALL_SLOTS) flash.value else 0f)
                 ),
@@ -413,63 +426,51 @@ fun SettingsScreen(
                     }
                 },
                 trailingContent = {
-                    Switch(
-                        checked = config.useAllSlotsInDirectMode,
-                        onCheckedChange = { turningOn ->
-                            view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                            when {
-                                !turningOn -> onUseAllSlotsInDirectModeChanged(false)
-                                AndroidSettings.canDrawOverlays(context) -> onUseAllSlotsInDirectModeChanged(true)
-                                else -> showOverlayExplainer = true
-                            }
-                        }
-                    )
+                    Switch(checked = config.useAllSlotsInDirectMode, onCheckedChange = null)
                 }
             )
             HorizontalDivider()
+            val onRecentApps: (Boolean) -> Unit = { turningOn ->
+                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                when {
+                    !turningOn -> onShowRecentAppsChanged(false)
+                    RecentApps.hasUsageAccess(context) -> onShowRecentAppsChanged(true)
+                    else -> showUsageAccessExplainer = true
+                }
+            }
             ListItem(
                 modifier = Modifier
-                    .onGloballyPositioned { recentAppsY = it.positionInParent().y.toInt() },
+                    .onGloballyPositioned { recentAppsY = it.positionInParent().y.toInt() }
+                    .toggleable(value = config.showRecentApps, role = Role.Switch, onValueChange = onRecentApps),
                 colors = ListItemDefaults.colors(
                     containerColor = spotlightFlash(if (spotlight == SettingsSpot.RECENT_APPS) flash.value else 0f)
                 ),
                 headlineContent = { Text(stringResource(R.string.settings_show_recent_apps)) },
                 supportingContent = { Text(stringResource(R.string.settings_show_recent_apps_hint)) },
                 trailingContent = {
-                    Switch(
-                        checked = config.showRecentApps,
-                        onCheckedChange = { turningOn ->
-                            view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                            when {
-                                !turningOn -> onShowRecentAppsChanged(false)
-                                RecentApps.hasUsageAccess(context) -> onShowRecentAppsChanged(true)
-                                else -> showUsageAccessExplainer = true
-                            }
-                        }
-                    )
+                    Switch(checked = config.showRecentApps, onCheckedChange = null)
                 }
             )
             HorizontalDivider()
+            val onFloatingButton: (Boolean) -> Unit = { turningOn ->
+                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                when {
+                    !turningOn -> onShowPeekBubbleChanged(false)
+                    AndroidSettings.canDrawOverlays(context) -> onShowPeekBubbleChanged(true)
+                    else -> showPeekOverlayExplainer = true
+                }
+            }
             ListItem(
                 modifier = Modifier
-                    .onGloballyPositioned { floatingButtonY = it.positionInParent().y.toInt() },
+                    .onGloballyPositioned { floatingButtonY = it.positionInParent().y.toInt() }
+                    .toggleable(value = config.showPeekBubble, role = Role.Switch, onValueChange = onFloatingButton),
                 colors = ListItemDefaults.colors(
                     containerColor = spotlightFlash(if (spotlight == SettingsSpot.FLOATING_BUTTON) flash.value else 0f)
                 ),
                 headlineContent = { Text(stringResource(R.string.settings_show_peek_bubble)) },
                 supportingContent = { Text(stringResource(R.string.settings_show_peek_bubble_hint)) },
                 trailingContent = {
-                    Switch(
-                        checked = config.showPeekBubble,
-                        onCheckedChange = { turningOn ->
-                            view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                            when {
-                                !turningOn -> onShowPeekBubbleChanged(false)
-                                AndroidSettings.canDrawOverlays(context) -> onShowPeekBubbleChanged(true)
-                                else -> showPeekOverlayExplainer = true
-                            }
-                        }
-                    )
+                    Switch(checked = config.showPeekBubble, onCheckedChange = null)
                 }
             )
             HorizontalDivider()
@@ -486,16 +487,14 @@ fun SettingsScreen(
                 }
             }
             ListItem(
+                modifier = Modifier.toggleable(value = config.peekBubbleReturns, role = Role.Switch) {
+                    view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                    onPeekBubbleReturnsChanged(it)
+                },
                 headlineContent = { Text(stringResource(R.string.settings_peek_bubble_returns)) },
                 supportingContent = { Text(stringResource(R.string.settings_peek_bubble_returns_hint)) },
                 trailingContent = {
-                    Switch(
-                        checked = config.peekBubbleReturns,
-                        onCheckedChange = {
-                            view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                            onPeekBubbleReturnsChanged(it)
-                        }
-                    )
+                    Switch(checked = config.peekBubbleReturns, onCheckedChange = null)
                 }
             )
             HorizontalDivider()

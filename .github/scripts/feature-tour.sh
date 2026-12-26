@@ -69,7 +69,10 @@ b = lambda e: list(map(int, re.findall(r'\d+', e.get('bounds'))))
 rows = [e for e in nodes if re.search(sys.argv[2], e.get('text', ''))]
 if not rows: sys.exit(1)
 _, y1, _, y2 = b(rows[0])
-sw = [e for e in nodes if e.get('checkable') == 'true' and b(e)[1] <= y2 + 120 and b(e)[3] >= y1 - 40]
+# A whole row is the switch now: the checkable node that holds the headline; else the old look nearby.
+cy = (y1 + y2) // 2
+sw = [e for e in nodes if e.get('checkable') == 'true' and b(e)[1] <= cy <= b(e)[3]] or \
+    [e for e in nodes if e.get('checkable') == 'true' and b(e)[1] <= y2 + 120 and b(e)[3] >= y1 - 40]
 if not sw: sys.exit(1)
 x1, s1, x2, s2 = b(sw[0])
 print((x1 + x2) // 2, (s1 + s2) // 2, sw[0].get('checked'))
