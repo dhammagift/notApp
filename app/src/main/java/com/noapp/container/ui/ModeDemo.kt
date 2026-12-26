@@ -106,7 +106,10 @@ import com.noapp.container.icon.AppIcon
 import com.noapp.container.icon.SlotIcon
 import com.noapp.container.icon.enabledLauncherComponent
 import com.noapp.container.icon.monogramBitmap
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.layout.fillMaxHeight
 import com.noapp.container.model.AppMode
+import com.noapp.container.model.EdgeStrip
 import com.noapp.container.model.ShortcutSlot
 import com.noapp.container.model.mainIndex
 import com.noapp.container.recents.RecentApp
@@ -150,7 +153,9 @@ fun ModeDemo(
     narrowSheet: Boolean,
     modifier: Modifier = Modifier,
     // AppConfig.mainSlot: the starred item, the one a plain tap opens in Direct and Mix.
-    mainSlot: String = ""
+    mainSlot: String = "",
+    // AppConfig.edgeStrip: when on, the strip is drawn in place of the floating button.
+    edgeStrip: EdgeStrip = EdgeStrip()
 ) {
     val items = if (slots.isEmpty()) List(PLACEHOLDER_ROWS) { ShortcutSlot(id = it) } else slots
     val mainIdx = slots.mainIndex(mainSlot)
@@ -348,6 +353,8 @@ fun ModeDemo(
                     }
                     if (showButton && !canOverlay) {
                         DemoPeekPill(onOpen = { collapsed = false })
+                    } else if (showButton && edgeStrip.on) {
+                        DemoStrip(edgeStrip, panelHeight, onOpen = { collapsed = false })
                     } else if (showButton) {
                         DemoPeekBubble(
                             panelWidth = panelWidth,
@@ -795,6 +802,32 @@ private fun DemoSheet(
  * does too). Letting go near a side edge tucks it into that edge the way the app does: mostly off the
  * panel, scaled down and faded, with `peekBubbleDockPeek` deciding how much of it stays visible.
  */
+/**
+ * The edge strip as the app draws it, scaled to the panel the way the panel scales the screen: on the
+ * right edge, mid-height, the same share of the height long. A tap opens the list.
+ */
+@Composable
+private fun BoxScope.DemoStrip(strip: EdgeStrip, panelHeight: Dp, onOpen: () -> Unit) {
+    val scale = panelHeight.value / LocalConfiguration.current.screenHeightDp.coerceAtLeast(1)
+    val thickness = (strip.thickness * scale).coerceAtLeast(2f).dp
+    Box(
+        Modifier
+            .align(Alignment.CenterEnd)
+            .width(thickness * 3)
+            .height(panelHeight * strip.length)
+            .clickable(onClick = onOpen),
+        contentAlignment = Alignment.CenterEnd
+    ) {
+        Box(
+            Modifier
+                .fillMaxHeight()
+                .width(thickness)
+                .graphicsLayer { alpha = strip.alpha }
+                .background(Color(0xFF9AA0A6), RoundedCornerShape(thickness / 2))
+        )
+    }
+}
+
 @Composable
 private fun BoxScope.DemoPeekBubble(
     panelWidth: Dp,

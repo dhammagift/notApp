@@ -678,6 +678,7 @@ private fun NoAppRoot(
             peekBubbleAlpha = peekBubbleAlpha,
             peekBubbleDockPeek = peekBubbleDockPeek,
             peekBubbleReturns = peekBubbleReturns,
+            edgeStrip = edgeStrip,
             openPickerOnStart = pickerAfterSettings,
             backFromSettings = history.from is Screen.Settings,
             onPickerOpened = { pickerAfterSettings = false },

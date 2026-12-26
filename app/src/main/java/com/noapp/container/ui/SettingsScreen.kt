@@ -32,6 +32,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.coerceAtMost
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -757,7 +759,7 @@ private fun EdgeStripSettings(strip: EdgeStrip, onChanged: (EdgeStrip) -> Unit) 
 
 /**
  * The strip on the same backdrop as the button's preview, on the right edge, at the drafted
- * length (share of the preview's height), width and opacity, with what a tap and a double tap do.
+ * length, width and opacity in their real size, with what a tap and a double tap do.
  */
 @Composable
 private fun EdgeStripPreview(strip: EdgeStrip, modifier: Modifier = Modifier) {
@@ -774,7 +776,8 @@ private fun EdgeStripPreview(strip: EdgeStrip, modifier: Modifier = Modifier) {
                 Modifier
                     .align(Alignment.CenterEnd)
                     .width(strip.thickness.dp)
-                    .height(height * strip.length)
+                    // Its real length on this screen, as far as the preview holds it (25% of a tall screen may not).
+                    .height((LocalConfiguration.current.screenHeightDp * strip.length).dp.coerceAtMost(height))
                     .graphicsLayer { alpha = strip.alpha }
                     .background(Color(PREVIEW_STRIP_COLOR), RoundedCornerShape(strip.thickness.dp / 2))
             )

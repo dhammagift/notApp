@@ -129,6 +129,7 @@ import com.noapp.container.icon.enabledLauncherComponent
 import com.noapp.container.data.PromptStore
 import com.noapp.container.model.AppConfig
 import com.noapp.container.model.AppMode
+import com.noapp.container.model.EdgeStrip
 import com.noapp.container.model.ShortcutSlot
 import com.noapp.container.model.SlotType
 import com.noapp.container.shortcuts.ShortcutSync
@@ -194,6 +195,8 @@ private fun ModePickerDialog(
     peekBubbleAlpha: Float,
     peekBubbleDockPeek: Float,
     peekBubbleReturns: Boolean,
+    // The demo draws the strip in place of the button when the strip is chosen.
+    edgeStrip: EdgeStrip = EdgeStrip(),
     onOpenSetting: (SettingsSpot?) -> Unit,
     slots: List<ShortcutSlot>,
     onModeSelected: (AppMode) -> Unit,
@@ -322,6 +325,7 @@ private fun ModePickerDialog(
                             peekBubbleAlpha = peekBubbleAlpha,
                             peekBubbleDockPeek = peekBubbleDockPeek,
                             peekBubbleReturns = peekBubbleReturns,
+                            edgeStrip = edgeStrip,
                             // Inside the dialog: closing it is onDismiss(), and the spot is forwarded to
                             // the Config screen that opened the dialog.
                             onOpenSetting = { spot ->
@@ -409,6 +413,8 @@ fun ConfigScreen(
     peekBubbleAlpha: Float,
     peekBubbleDockPeek: Float,
     peekBubbleReturns: Boolean,
+    // The demo draws the strip in place of the button when the strip is chosen.
+    edgeStrip: EdgeStrip = EdgeStrip(),
     // Set when the user is coming back from Settings they reached through this demo.
     openPickerOnStart: Boolean,
     // Settings' share button sits where this gear does, so coming back the gear turns out of it.
@@ -531,6 +537,7 @@ fun ConfigScreen(
                             peekBubbleAlpha = peekBubbleAlpha,
                             peekBubbleDockPeek = peekBubbleDockPeek,
                             peekBubbleReturns = peekBubbleReturns,
+                            edgeStrip = edgeStrip,
                             onOpenSetting = { spot ->
                                 // Close the picker first: the user is going somewhere else, and the
                                 // dialog would otherwise sit on top of the screen they asked for.
