@@ -45,11 +45,11 @@ class ConfigStoreTest {
 
     @Test
     fun `edge strip round trips, and an out-of-range one is clamped`() {
-        val config = AppConfig(edgeStrip = EdgeStrip(on = true, side = 0, length = 0.4f, thickness = 12f, alpha = 0f))
+        val config = AppConfig(edgeStrip = EdgeStrip(on = true, length = 0.2f, thickness = 12f, alpha = 0f))
         assertEquals(config, ConfigStore.fromJson(ConfigStore.toJson(config)))
 
-        val wild = ConfigStore.fromJson("""{"slots":[],"stripOn":true,"stripSide":7,"stripLength":9,"stripThickness":-1,"stripAlpha":3}""")
-        assertEquals(EdgeStrip(on = true, side = 1, length = ConfigStore.STRIP_LENGTH_MAX, thickness = ConfigStore.STRIP_THICKNESS_MIN, alpha = 1f), wild.edgeStrip)
+        val wild = ConfigStore.fromJson("""{"slots":[],"stripOn":true,"stripSide":0,"stripLength":0.6,"stripThickness":-1,"stripAlpha":3}""")
+        assertEquals(EdgeStrip(on = true, length = ConfigStore.STRIP_LENGTH_MAX, thickness = ConfigStore.STRIP_THICKNESS_MIN, alpha = 1f), wild.edgeStrip)
     }
 
     @Test

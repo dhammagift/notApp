@@ -49,6 +49,8 @@ private const val KEY_PEEK_Y = "peek_bubble_y"
 // then derived from the edge, so it survives a screen-size change).
 private const val KEY_PEEK_DOCK = "peek_bubble_dock"
 private const val KEY_STRIP_Y = "edge_strip_y"
+// -1 / 1: the strip sits on the left / right edge; thrown to the other half of the screen it moves there.
+private const val KEY_STRIP_SIDE = "edge_strip_side"
 // The strip takes taps on a band at least this wide, however thin the line drawn in it.
 private const val STRIP_TOUCH_DP = 20
 // Light grey: seen on a dark screen and a light one alike (issue #13: the dark button is lost on black).
@@ -107,7 +109,6 @@ class QuickPickPeekOverlayService : Service() {
     private var windowManager: WindowManager? = null
     private var bubbleView: View? = null
     private var trashView: View? = null
-    private val stripViews = mutableListOf<View>()
     private val handler = Handler(Looper.getMainLooper())
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -131,6 +132,22 @@ class QuickPickPeekOverlayService : Service() {
             setPadding(iconPad, iconPad, iconPad, iconPad)
             setImageBitmap(icon?.toBitmap(sizePx - iconPad * 2, sizePx - iconPad * 2))
         }
+
+    /** Opens the list sheet; the button or strip goes away with it and comes back when the list is swiped away. */
+    private fun openList() {
+        startActivity(Intent(this, QuickPickActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        stopSelf()
+    }
+
+    /**
+     * Opens the starred item (Direct, and a double tap on the strip in List and Mix). The button or
+     * strip stays: no list was opened, so nothing else would bring it back.
+     */
+    private fun openStarred() {
+        val c = ConfigStore.load(this)
+        val slot = c.slots.getOrNull(c.slots.mainIndex(c.mainSlot))
+        if (slot?.isConfigured == true) ActionDispatcher.execute(this, slot) else openList()
+    }
 
     /** The red ✕ drop target's window: bottom-center, the same spot Android's own "remove" targets use. */
     private fun trashParams(density: Float): WindowManager.LayoutParams {
@@ -232,12 +249,12 @@ class QuickPickPeekOverlayService : Service() {
         // opened), so one that is still around after the button went to the trash or was switched off
         // brought it back with nobody using the app (owner, 2026-10-12). The stored setting decides.
         DebugLog.log(this, TAG, "onStartCommand showPeekBubble=${config.showPeekBubble} mode=${config.mode}")
-        if (!config.showPeekBubble || config.mode == AppMode.DIRECT) {
+        if (!config.showPeekBubble) {
             stopSelf()
             return START_NOT_STICKY
         }
         if (config.edgeStrip.on) {
-            if (!showStrips(config)) stopSelf()
+            if (!showStrip(config)) stopSelf()
             return START_NOT_STICKY
         }
         val bubbleScale = config.peekBubbleSize
@@ -485,10 +502,7 @@ class QuickPickPeekOverlayService : Service() {
                             )
                         }
                     } else if (event.actionMasked == MotionEvent.ACTION_UP) {
-                        startActivity(
-                            Intent(this, QuickPickActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        )
-                        stopSelf()
+                        if (config.mode == AppMode.DIRECT) openStarred() else openList()
                     }
                     velocityTracker?.recycle()
                     velocityTracker = null
@@ -512,194 +526,173 @@ class QuickPickPeekOverlayService : Service() {
     }
 
     /**
-     * The edge strip (AppConfig.edgeStrip), shown instead of the round button: a thin line on one
-     * edge or both. One tap opens the list, two taps open the starred item, a drag moves it along
-     * the edge (both sides together). Pulled away from the edge it follows the finger and can be
-     * dropped on the same ✕ target as the button (with the same "bring back" setting); let go
-     * anywhere else, it slides back to its edge.
+     * The edge strip (AppConfig.edgeStrip), shown instead of the round button: a thin line on the
+     * left or right edge. In List and Mix one tap opens the list and two taps open the starred item;
+     * in Direct, where there is no list, one tap opens the starred item at once. A drag along the
+     * edge moves it; pulled off the edge it follows the finger, and let go it sticks to the nearer
+     * edge, or, dropped on the same ✕ target as the button, it goes (with the same "bring back"
+     * setting).
      */
-    private fun showStrips(config: AppConfig): Boolean {
+    private fun showStrip(config: AppConfig): Boolean {
         val strip = config.edgeStrip
         val ctx = activeDisplayContext()
         val density = ctx.resources.displayMetrics.density
         val wm = ctx.getSystemService(WINDOW_SERVICE) as WindowManager
         windowManager = wm
-        val screenHeightPx = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            wm.currentWindowMetrics.bounds.height()
+        val (screenWidthPx, screenHeightPx) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            wm.currentWindowMetrics.bounds.let { it.width() to it.height() }
         } else {
-            ctx.resources.displayMetrics.heightPixels
+            ctx.resources.displayMetrics.let { it.widthPixels to it.heightPixels }
         }
         val lengthPx = (screenHeightPx * strip.length).toInt().coerceAtLeast(1)
         val thickPx = (strip.thickness * density).toInt().coerceAtLeast(1)
         val touchPx = maxOf(thickPx, (STRIP_TOUCH_DP * density).toInt())
+        val maxX = (screenWidthPx - touchPx).coerceAtLeast(0)
         val maxY = (screenHeightPx - lengthPx).coerceAtLeast(0)
         val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val startY = prefs.getInt(KEY_STRIP_Y, maxY / 2).coerceIn(0, maxY)
+        var side = if (prefs.getInt(KEY_STRIP_SIDE, 1) < 0) -1 else 1
+        fun edgeX(s: Int) = if (s < 0) 0 else maxX
         val tapSlopPx = TAP_SLOP_DP * density
         val pullPx = STRIP_PULL_DP * density
         val trashParams = trashParams(density)
         val trashRest = TRASH_SIZE_DP * density / trashParams.width
         val trashActivateRadiusPx = TRASH_ACTIVATE_RADIUS_DP * density
         val doubleTapMs = ViewConfiguration.getDoubleTapTimeout().toLong()
+        val direct = config.mode == AppMode.DIRECT
 
-        val windows = (if (strip.side == 0) listOf(-1, 1) else listOf(strip.side)).map { side ->
-            val params = WindowManager.LayoutParams(
-                touchPx,
-                lengthPx,
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-                PixelFormat.TRANSLUCENT
-            ).apply {
-                gravity = Gravity.TOP or (if (side < 0) Gravity.LEFT else Gravity.RIGHT)
-                y = startY
-            }
-            val line = View(ctx).apply {
-                background = GradientDrawable().apply {
-                    cornerRadius = thickPx / 2f
-                    setColor(STRIP_COLOR)
-                }
-                alpha = 0f
-            }
-            val frame = FrameLayout(ctx).apply {
-                contentDescription = getString(R.string.quick_pick_reopen_desc)
-                addView(line, FrameLayout.LayoutParams(thickPx, FrameLayout.LayoutParams.MATCH_PARENT, if (side < 0) Gravity.START else Gravity.END))
-            }
-            Triple(frame, line, params)
+        val params = WindowManager.LayoutParams(
+            touchPx,
+            lengthPx,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = edgeX(side)
+            y = prefs.getInt(KEY_STRIP_Y, maxY / 2).coerceIn(0, maxY)
         }
-
-        fun openList() {
-            startActivity(Intent(this, QuickPickActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            stopSelf()
+        val line = View(ctx).apply {
+            background = GradientDrawable().apply {
+                cornerRadius = thickPx / 2f
+                setColor(STRIP_COLOR)
+            }
+            alpha = 0f
         }
-        // The strip stays: the list was not opened, so nothing else would bring it back.
-        fun openStarred() {
-            val c = ConfigStore.load(this)
-            val slot = c.slots.getOrNull(c.slots.mainIndex(c.mainSlot))
-            if (slot?.isConfigured == true) ActionDispatcher.execute(this, slot) else openList()
+        // The line hugs whichever edge the strip is on, inside a touch band wider than itself.
+        fun lineParams() = FrameLayout.LayoutParams(thickPx, FrameLayout.LayoutParams.MATCH_PARENT, if (side < 0) Gravity.START else Gravity.END)
+        val frame = FrameLayout(ctx).apply {
+            contentDescription = getString(R.string.quick_pick_reopen_desc)
+            addView(line, lineParams())
         }
 
         var pendingTap: Runnable? = null
-        windows.forEachIndexed { index, (frame, line, params) ->
-            val side = if (strip.side == 0) (if (index == 0) -1 else 1) else strip.side
-            var downRawX = 0f
-            var downRawY = 0f
-            var downY = 0
-            var dragging = false
-            var pulled = false
-            var overTrash = false
-            frame.setOnTouchListener { v, event ->
-                when (event.actionMasked) {
-                    MotionEvent.ACTION_DOWN -> {
-                        downRawX = event.rawX
-                        downRawY = event.rawY
-                        downY = params.y
-                        dragging = false
-                        pulled = false
-                        overTrash = false
+        var downRawX = 0f
+        var downRawY = 0f
+        var downX = 0
+        var downY = 0
+        var dragging = false
+        var pulled = false
+        var overTrash = false
+        frame.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downRawX = event.rawX
+                    downRawY = event.rawY
+                    downX = params.x
+                    downY = params.y
+                    dragging = false
+                    pulled = false
+                    overTrash = false
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - downRawX
+                    val dy = event.rawY - downRawY
+                    // How far from its own edge: towards the middle of the screen for either side.
+                    val away = dx * -side
+                    if (!dragging && (abs(dy) > tapSlopPx || away > tapSlopPx)) {
+                        dragging = true
+                        v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                     }
-                    MotionEvent.ACTION_MOVE -> {
-                        val dy = event.rawY - downRawY
-                        // How far from its own edge: towards the middle of the screen for either side.
-                        val away = (event.rawX - downRawX) * -side
-                        if (!dragging && (abs(dy) > tapSlopPx || away > tapSlopPx)) {
-                            dragging = true
-                            v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                        }
-                        if (dragging && !pulled && away > pullPx) {
-                            pulled = true
-                            showTrash(ctx, wm, trashParams, trashRest)
-                        }
-                        if (pulled) {
-                            // Off the edge it moves alone, so the other side's strip stays put.
-                            params.x = away.roundToInt().coerceAtLeast(0)
-                            params.y = (downY + dy).roundToInt().coerceIn(0, maxY)
-                            runCatching { wm.updateViewLayout(frame, params) }
-                            val (cx, cy) = trashCenter() ?: (Float.NaN to Float.NaN)
-                            val now = !cx.isNaN() &&
-                                hypot((event.rawX - cx).toDouble(), (event.rawY - cy).toDouble()) < trashActivateRadiusPx
-                            if (now != overTrash) {
-                                overTrash = now
-                                if (now) v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                                line.animate().scaleY(if (now) 0.5f else 1f).setDuration(120).start()
-                                trashView?.animate()?.scaleX(if (now) trashRest * TRASH_GROW else trashRest)
-                                    ?.scaleY(if (now) trashRest * TRASH_GROW else trashRest)?.setDuration(120)?.start()
-                            }
-                        } else if (dragging) {
-                            val y = (downY + dy).roundToInt().coerceIn(0, maxY)
-                            windows.forEach { (f, _, p) ->
-                                p.y = y
-                                runCatching { wm.updateViewLayout(f, p) }
-                            }
+                    if (dragging && !pulled && away > pullPx) {
+                        pulled = true
+                        showTrash(ctx, wm, trashParams, trashRest)
+                    }
+                    if (dragging) {
+                        if (pulled) params.x = (downX + dx).roundToInt().coerceIn(0, maxX)
+                        params.y = (downY + dy).roundToInt().coerceIn(0, maxY)
+                        runCatching { wm.updateViewLayout(frame, params) }
+                    }
+                    if (pulled) {
+                        val (cx, cy) = trashCenter() ?: (Float.NaN to Float.NaN)
+                        val now = !cx.isNaN() &&
+                            hypot((event.rawX - cx).toDouble(), (event.rawY - cy).toDouble()) < trashActivateRadiusPx
+                        if (now != overTrash) {
+                            overTrash = now
+                            if (now) v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                            line.animate().scaleY(if (now) 0.5f else 1f).setDuration(120).start()
+                            trashView?.animate()?.scaleX(if (now) trashRest * TRASH_GROW else trashRest)
+                                ?.scaleY(if (now) trashRest * TRASH_GROW else trashRest)?.setDuration(120)?.start()
                         }
                     }
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                        if (pulled) hideTrash(wm, trashParams)
-                        when {
-                            pulled && overTrash -> {
-                                dropOnTrash()
-                                stopSelf()
-                            }
-                            pulled -> {
-                                // Back to its edge at the height it was let go, and the other side follows.
-                                val y = params.y
-                                ValueAnimator.ofInt(params.x, 0).apply {
-                                    duration = DOCK_ANIM_MS
-                                    addUpdateListener { a ->
-                                        params.x = a.animatedValue as Int
-                                        runCatching { wm.updateViewLayout(frame, params) }
-                                    }
-                                    start()
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (pulled) hideTrash(wm, trashParams)
+                    when {
+                        pulled && overTrash -> {
+                            dropOnTrash()
+                            stopSelf()
+                        }
+                        pulled -> {
+                            // Sticks to whichever edge it was let go nearer to, like the button.
+                            side = if (event.rawX < screenWidthPx / 2f) -1 else 1
+                            line.layoutParams = lineParams()
+                            ValueAnimator.ofInt(params.x, edgeX(side)).apply {
+                                duration = DOCK_ANIM_MS
+                                interpolator = PathInterpolator(0.2f, 0f, 0f, 1f)
+                                addUpdateListener { a ->
+                                    params.x = a.animatedValue as Int
+                                    runCatching { wm.updateViewLayout(frame, params) }
                                 }
-                                windows.forEach { (f, _, p) ->
-                                    if (f !== frame) {
-                                        p.y = y
-                                        runCatching { wm.updateViewLayout(f, p) }
-                                    }
-                                }
-                                prefs.edit().putInt(KEY_STRIP_Y, y).apply()
+                                start()
                             }
-                            dragging -> prefs.edit().putInt(KEY_STRIP_Y, params.y).apply()
-                            event.actionMasked == MotionEvent.ACTION_CANCEL -> Unit
-                            else -> {
-                                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                                val waiting = pendingTap
-                                if (waiting != null) {
-                                    handler.removeCallbacks(waiting)
-                                    pendingTap = null
-                                    openStarred()
-                                } else {
-                                    Runnable { pendingTap = null; openList() }.also {
-                                        pendingTap = it
-                                        handler.postDelayed(it, doubleTapMs)
-                                    }
+                            prefs.edit().putInt(KEY_STRIP_Y, params.y).putInt(KEY_STRIP_SIDE, side).apply()
+                        }
+                        dragging -> prefs.edit().putInt(KEY_STRIP_Y, params.y).apply()
+                        event.actionMasked == MotionEvent.ACTION_CANCEL -> Unit
+                        direct -> {
+                            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                            openStarred()
+                        }
+                        else -> {
+                            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                            val waiting = pendingTap
+                            if (waiting != null) {
+                                handler.removeCallbacks(waiting)
+                                pendingTap = null
+                                openStarred()
+                            } else {
+                                Runnable { pendingTap = null; openList() }.also {
+                                    pendingTap = it
+                                    handler.postDelayed(it, doubleTapMs)
                                 }
                             }
                         }
                     }
                 }
-                true
             }
+            true
         }
 
-        for ((frame, line, params) in windows) {
-            if (runCatching { wm.addView(frame, params) }.isFailure) {
-                stripViews.forEach { runCatching { wm.removeView(it) } }
-                stripViews.clear()
-                return false
-            }
-            stripViews += frame
-            line.animate().alpha(strip.alpha).setDuration(BUBBLE_IN_MS)
-        }
-        bubbleView = stripViews.first()
+        if (runCatching { wm.addView(frame, params) }.isFailure) return false
+        line.animate().alpha(strip.alpha).setDuration(BUBBLE_IN_MS)
+        bubbleView = frame
         return true
     }
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
-        stripViews.forEach { v -> runCatching { windowManager?.removeView(v) } }
-        stripViews.clear()
         bubbleView?.let { v -> runCatching { windowManager?.removeView(v) } }
         bubbleView = null
         trashView?.let { v -> runCatching { windowManager?.removeView(v) } }

@@ -480,8 +480,10 @@ class MainActivity : ComponentActivity() {
                 // long-press Configure entry — having it appear in some cases but not others was
                 // confusing. Whether Configure also has its own long-press entry is still purely
                 // the toggle's call (see ShortcutSync); this is just an always-available second path.
+                // The floating button or strip, when it is on, stays up as a way back to the starred item.
                 AppMode.DIRECT -> if (Settings.canDrawOverlays(this)) {
                     startService(Intent(this, GearOverlayService::class.java))
+                    if (config.showPeekBubble) startService(Intent(this, QuickPickPeekOverlayService::class.java))
                 }
                 // The sheet is told which item was just launched, so it can leave exactly that one
                 // out of the list instead of guessing which app is on screen (EXTRA_LAUNCHED_TARGET).
@@ -549,12 +551,12 @@ class MainActivity : ComponentActivity() {
         DebugLog.log(this, TAG, "onStop hash=${System.identityHashCode(this)} isFinishing=$isFinishing")
         // Leaving the app from Config/Settings by any route that doesn't close it (Home, Recents,
         // another app, a system Settings page we opened) leaves the floating button behind in
-        // LIST/MIX, same as leaving the list sheet does — the list should be one tap away no
+        // any mode, same as leaving the list sheet does — the list should be one tap away no
         // matter how the app lost the foreground. Not when finishing: a MIX dispatch finishes
         // this Activity right after starting the sheet, which manages the bubble itself.
         if (isFinishing || isChangingConfigurations) return
         val config = ConfigStore.load(this)
-        if ((config.mode == AppMode.LIST || config.mode == AppMode.MIX) && config.showPeekBubble && Settings.canDrawOverlays(this)) {
+        if (config.showPeekBubble && Settings.canDrawOverlays(this)) {
             startService(Intent(this, QuickPickPeekOverlayService::class.java))
         }
     }

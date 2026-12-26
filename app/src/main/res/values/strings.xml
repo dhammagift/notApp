@@ -11,8 +11,8 @@
     <string name="settings_use_all_slots">Use all shortcut slots in Direct mode</string>
     <string name="settings_use_all_slots_on">I show all 4 items on long-press, no Configure entry — instead, when you open me I\'ll show a ⚙ at the top of the screen for a few seconds.</string>
     <string name="settings_use_all_slots_off">I keep one slot reserved for a Configure entry.</string>
-    <string name="settings_show_peek_bubble">Floating button in List and Mix modes</string>
-    <string name="settings_show_peek_bubble_hint">I collapse the list into an on-screen button when you swipe it away, instead of closing it.</string>
+    <string name="settings_show_peek_bubble">Floating button</string>
+    <string name="settings_show_peek_bubble_hint">I collapse the list into an on-screen button when you swipe it away, instead of closing it. In Direct a tap on it opens the starred item.</string>
     <string name="settings_peek_bubble_returns">Bring the button back after ✕</string>
     <string name="settings_peek_bubble_returns_hint">Off: once you drag the button onto ✕, it stays gone until you turn it on here again. On: it\'s only gone until the next time you open me.</string>
     <string name="settings_peek_size">Button size</string>
@@ -20,10 +20,7 @@
     <string name="settings_peek_dock_peek">Peeking out of the edge</string>
     <string name="settings_peek_style_button">Button</string>
     <string name="settings_peek_style_strip">Edge strip</string>
-    <string name="settings_strip_hint">One tap opens the list, two taps open the starred item. Drag it along the edge to move it; pull it away from the edge to drop it on ✕.</string>
-    <string name="settings_strip_left">Left</string>
-    <string name="settings_strip_both">Both</string>
-    <string name="settings_strip_right">Right</string>
+    <string name="settings_strip_hint">One tap opens the list, two taps open the starred item. Drag it along its edge, or pull it across to the other one; to remove it, drop it on ✕. In Direct one tap opens the starred item.</string>
     <string name="settings_strip_length">Strip length</string>
     <string name="settings_strip_thickness">Strip width (how far it sticks out)</string>
     <string name="settings_strip_alpha">Strip opacity (0: invisible, still takes taps)</string>

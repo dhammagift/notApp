@@ -81,14 +81,13 @@ data class AppConfig(
 }
 
 /**
- * The edge strip's look. [side]: -1 left, 1 right, 0 both edges. [length] is a fraction of the
- * screen height, [thickness] in dp. [alpha] may go down to 0: an invisible strip still takes taps.
- * Where along the edge it sits is dragged on the strip itself and kept with the button's position.
+ * The edge strip's look. [length] is a fraction of the screen height, [thickness] (how far it sticks
+ * out of the edge) in dp. [alpha] may go down to 0: an invisible strip still takes taps. Which edge
+ * and where along it are dragged on the strip itself and kept with the button's position.
  */
 data class EdgeStrip(
     val on: Boolean = false,
-    val side: Int = 1,
-    val length: Float = 0.25f,
+    val length: Float = 0.12f,
     val thickness: Float = 8f,
     val alpha: Float = 0.6f
 )

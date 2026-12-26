@@ -714,7 +714,7 @@ private const val PEEK_BUBBLE_BASE_DP = 48
 private const val PEEK_DOCK_SCALE = 0.9f
 private const val PEEK_DOCK_ALPHA_FACTOR = 0.6f
 
-/** Settings for the edge strip (AppConfig.edgeStrip): which edge, length, width, opacity, beside a preview. */
+/** Settings for the edge strip (AppConfig.edgeStrip): length, width, opacity, beside a preview. */
 @Composable
 private fun EdgeStripSettings(strip: EdgeStrip, onChanged: (EdgeStrip) -> Unit) {
     // Committed on release, like the button's sliders: each commit persists the config.
@@ -724,16 +724,6 @@ private fun EdgeStripSettings(strip: EdgeStrip, onChanged: (EdgeStrip) -> Unit) 
     Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)) {
         Text(stringResource(R.string.settings_strip_hint), style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.height(8.dp))
-        val sides = listOf(-1 to R.string.settings_strip_left, 0 to R.string.settings_strip_both, 1 to R.string.settings_strip_right)
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-            sides.forEachIndexed { index, (side, label) ->
-                SegmentedButton(
-                    selected = strip.side == side,
-                    onClick = { onChanged(strip.copy(side = side)) },
-                    shape = SegmentedButtonDefaults.itemShape(index, sides.size)
-                ) { Text(stringResource(label)) }
-            }
-        }
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.settings_strip_length), style = MaterialTheme.typography.bodyLarge)
@@ -767,7 +757,7 @@ private fun EdgeStripSettings(strip: EdgeStrip, onChanged: (EdgeStrip) -> Unit) 
 }
 
 /**
- * The strip on the same backdrop as the button's preview, on the chosen edge(s), at the drafted
+ * The strip on the same backdrop as the button's preview, on the right edge, at the drafted
  * length (share of the preview's height), width and opacity, with what a tap and a double tap do.
  */
 @Composable
@@ -781,17 +771,14 @@ private fun EdgeStripPreview(strip: EdgeStrip, modifier: Modifier = Modifier) {
             .brandWallpaperBackground()
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp))
     ) {
-        val sides = if (strip.side == 0) listOf(-1, 1) else listOf(strip.side)
-        sides.forEach { side ->
-            Box(
+        Box(
                 Modifier
-                    .align(if (side < 0) Alignment.CenterStart else Alignment.CenterEnd)
+                    .align(Alignment.CenterEnd)
                     .width(strip.thickness.dp)
                     .height(height * strip.length)
                     .graphicsLayer { alpha = strip.alpha }
                     .background(Color(PREVIEW_STRIP_COLOR), RoundedCornerShape(strip.thickness.dp / 2))
             )
-        }
         Text(
             stringResource(R.string.settings_strip_preview_taps),
             style = MaterialTheme.typography.labelMedium,
