@@ -19,13 +19,14 @@
     <string name="settings_peek_dock_peek">Насколько выглядывает из края</string>
     <string name="settings_peek_style_button">Кнопка</string>
     <string name="settings_peek_style_strip">Полоска у края</string>
-    <string name="settings_strip_hint">Одно касание открывает список, два открывают ярлык со звёздочкой. Полоску можно передвинуть вдоль края пальцем.</string>
+    <string name="settings_strip_hint">Одно касание открывает список, два открывают ярлык со звёздочкой. Вдоль края она передвигается пальцем; если потянуть от края, её можно бросить на ✕.</string>
     <string name="settings_strip_left">Слева</string>
     <string name="settings_strip_both">С обеих сторон</string>
     <string name="settings_strip_right">Справа</string>
     <string name="settings_strip_length">Длина полоски</string>
-    <string name="settings_strip_thickness">Толщина полоски</string>
+    <string name="settings_strip_thickness">Ширина полоски (насколько выдвинута)</string>
     <string name="settings_strip_alpha">Прозрачность полоски (0: не видна, но касания ловит)</string>
+    <string name="settings_strip_preview_taps">1× список\n2× ★</string>
     <string name="settings_show_recent_apps">Недавние приложения в режимах List и Mix</string>
     <string name="settings_show_recent_apps_hint">Если вы хотите видеть недавние приложения отдельно в списке, то мне нужно будет разрешение usage access.</string>
     <string name="settings_usage_access_dialog_title">Доступ к использованию</string>

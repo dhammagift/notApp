@@ -20,13 +20,14 @@
     <string name="settings_peek_dock_peek">Peeking out of the edge</string>
     <string name="settings_peek_style_button">Button</string>
     <string name="settings_peek_style_strip">Edge strip</string>
-    <string name="settings_strip_hint">One tap opens the list, two taps open the starred item. Drag the strip to move it along the edge.</string>
+    <string name="settings_strip_hint">One tap opens the list, two taps open the starred item. Drag it along the edge to move it; pull it away from the edge to drop it on ✕.</string>
     <string name="settings_strip_left">Left</string>
     <string name="settings_strip_both">Both</string>
     <string name="settings_strip_right">Right</string>
     <string name="settings_strip_length">Strip length</string>
-    <string name="settings_strip_thickness">Strip thickness</string>
+    <string name="settings_strip_thickness">Strip width (how far it sticks out)</string>
     <string name="settings_strip_alpha">Strip opacity (0: invisible, still takes taps)</string>
+    <string name="settings_strip_preview_taps">1× list\n2× ★</string>
     <string name="settings_show_recent_apps">Recent apps in List and Mix modes</string>
     <string name="settings_show_recent_apps_hint">If you want to see recently used apps separately in the list, I\'ll need Usage access permission.</string>
     <string name="settings_usage_access_dialog_title">Usage access</string>

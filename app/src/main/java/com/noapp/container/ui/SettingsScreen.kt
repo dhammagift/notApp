@@ -485,9 +485,6 @@ fun SettingsScreen(
                     }
                 }
             }
-            if (config.edgeStrip.on) {
-                EdgeStripSettings(config.edgeStrip, onEdgeStripChanged)
-            } else {
             ListItem(
                 headlineContent = { Text(stringResource(R.string.settings_peek_bubble_returns)) },
                 supportingContent = { Text(stringResource(R.string.settings_peek_bubble_returns_hint)) },
@@ -502,6 +499,9 @@ fun SettingsScreen(
                 }
             )
             HorizontalDivider()
+            if (config.edgeStrip.on) {
+                EdgeStripSettings(config.edgeStrip, onEdgeStripChanged)
+            } else {
             // Drafts are committed on release, not per tick: each commit persists the config and
             // re-syncs the OS shortcuts, which is far too much for every pixel of a drag. The
             // preview alongside follows the drafts, so what you see is what you'll get.
@@ -714,14 +714,14 @@ private const val PEEK_BUBBLE_BASE_DP = 48
 private const val PEEK_DOCK_SCALE = 0.9f
 private const val PEEK_DOCK_ALPHA_FACTOR = 0.6f
 
-/** Settings for the edge strip (AppConfig.edgeStrip): which edge, length, thickness, opacity. */
+/** Settings for the edge strip (AppConfig.edgeStrip): which edge, length, width, opacity, beside a preview. */
 @Composable
 private fun EdgeStripSettings(strip: EdgeStrip, onChanged: (EdgeStrip) -> Unit) {
     // Committed on release, like the button's sliders: each commit persists the config.
     var lengthDraft by remember(strip.length) { mutableFloatStateOf(strip.length) }
     var thicknessDraft by remember(strip.thickness) { mutableFloatStateOf(strip.thickness) }
     var alphaDraft by remember(strip.alpha) { mutableFloatStateOf(strip.alpha) }
-    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp)) {
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)) {
         Text(stringResource(R.string.settings_strip_hint), style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.height(8.dp))
         val sides = listOf(-1 to R.string.settings_strip_left, 0 to R.string.settings_strip_both, 1 to R.string.settings_strip_right)
@@ -734,26 +734,72 @@ private fun EdgeStripSettings(strip: EdgeStrip, onChanged: (EdgeStrip) -> Unit) 
                 ) { Text(stringResource(label)) }
             }
         }
-        Text(stringResource(R.string.settings_strip_length), style = MaterialTheme.typography.bodyLarge)
-        Slider(
-            value = lengthDraft,
-            onValueChange = { lengthDraft = it },
-            onValueChangeFinished = { onChanged(strip.copy(length = lengthDraft)) },
-            valueRange = ConfigStore.STRIP_LENGTH_MIN..ConfigStore.STRIP_LENGTH_MAX
-        )
-        Text(stringResource(R.string.settings_strip_thickness), style = MaterialTheme.typography.bodyLarge)
-        Slider(
-            value = thicknessDraft,
-            onValueChange = { thicknessDraft = it },
-            onValueChangeFinished = { onChanged(strip.copy(thickness = thicknessDraft)) },
-            valueRange = ConfigStore.STRIP_THICKNESS_MIN..ConfigStore.STRIP_THICKNESS_MAX
-        )
-        Text(stringResource(R.string.settings_strip_alpha), style = MaterialTheme.typography.bodyLarge)
-        Slider(
-            value = alphaDraft,
-            onValueChange = { alphaDraft = it },
-            onValueChangeFinished = { onChanged(strip.copy(alpha = alphaDraft)) },
-            valueRange = 0f..1f
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.settings_strip_length), style = MaterialTheme.typography.bodyLarge)
+                Slider(
+                    value = lengthDraft,
+                    onValueChange = { lengthDraft = it },
+                    onValueChangeFinished = { onChanged(strip.copy(length = lengthDraft)) },
+                    valueRange = ConfigStore.STRIP_LENGTH_MIN..ConfigStore.STRIP_LENGTH_MAX
+                )
+                Text(stringResource(R.string.settings_strip_thickness), style = MaterialTheme.typography.bodyLarge)
+                Slider(
+                    value = thicknessDraft,
+                    onValueChange = { thicknessDraft = it },
+                    onValueChangeFinished = { onChanged(strip.copy(thickness = thicknessDraft)) },
+                    valueRange = ConfigStore.STRIP_THICKNESS_MIN..ConfigStore.STRIP_THICKNESS_MAX
+                )
+                Text(stringResource(R.string.settings_strip_alpha), style = MaterialTheme.typography.bodyLarge)
+                Slider(
+                    value = alphaDraft,
+                    onValueChange = { alphaDraft = it },
+                    onValueChangeFinished = { onChanged(strip.copy(alpha = alphaDraft)) },
+                    valueRange = 0f..1f
+                )
+            }
+            EdgeStripPreview(
+                strip.copy(length = lengthDraft, thickness = thicknessDraft, alpha = alphaDraft),
+                Modifier.padding(start = 12.dp)
+            )
+        }
+    }
+}
+
+/**
+ * The strip on the same backdrop as the button's preview, on the chosen edge(s), at the drafted
+ * length (share of the preview's height), width and opacity, with what a tap and a double tap do.
+ */
+@Composable
+private fun EdgeStripPreview(strip: EdgeStrip, modifier: Modifier = Modifier) {
+    val height = 220.dp
+    Box(
+        modifier
+            .width(116.dp)
+            .height(height)
+            .clip(RoundedCornerShape(16.dp))
+            .brandWallpaperBackground()
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp))
+    ) {
+        val sides = if (strip.side == 0) listOf(-1, 1) else listOf(strip.side)
+        sides.forEach { side ->
+            Box(
+                Modifier
+                    .align(if (side < 0) Alignment.CenterStart else Alignment.CenterEnd)
+                    .width(strip.thickness.dp)
+                    .height(height * strip.length)
+                    .graphicsLayer { alpha = strip.alpha }
+                    .background(Color(PREVIEW_STRIP_COLOR), RoundedCornerShape(strip.thickness.dp / 2))
+            )
+        }
+        Text(
+            stringResource(R.string.settings_strip_preview_taps),
+            style = MaterialTheme.typography.labelMedium,
+            color = Color.White,
+            modifier = Modifier.align(Alignment.Center).padding(horizontal = 28.dp)
         )
     }
 }
+
+// Mirrors QuickPickPeekOverlayService's STRIP_COLOR.
+private const val PREVIEW_STRIP_COLOR = 0xFF9AA0A6

@@ -53,6 +53,8 @@ private const val KEY_STRIP_Y = "edge_strip_y"
 private const val STRIP_TOUCH_DP = 20
 // Light grey: seen on a dark screen and a light one alike (issue #13: the dark button is lost on black).
 private const val STRIP_COLOR = 0xFF9AA0A6.toInt()
+// Pulled this far from its edge, the strip comes off it and the ✕ target shows; nearer, a drag only slides it along.
+private const val STRIP_PULL_DP = 40
 private const val BUBBLE_DP = 48
 private const val MARGIN_DP = 20
 private const val TAP_SLOP_DP = 8
@@ -130,6 +132,87 @@ class QuickPickPeekOverlayService : Service() {
             setImageBitmap(icon?.toBitmap(sizePx - iconPad * 2, sizePx - iconPad * 2))
         }
 
+    /** The red ✕ drop target's window: bottom-center, the same spot Android's own "remove" targets use. */
+    private fun trashParams(density: Float): WindowManager.LayoutParams {
+        // A little larger than the circle at rest, so the circle can grow when the button is over it:
+        // in a window of its own size the grown circle was cut into a square.
+        val px = (TRASH_SIZE_DP * density * TRASH_GROW).toInt()
+        return WindowManager.LayoutParams(
+            px,
+            px,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            y = (TRASH_BOTTOM_MARGIN_DP * density).toInt()
+        }
+    }
+
+    /** Shows the ✕ target (once per drag), popping in from half size. */
+    private fun showTrash(context: Context, wm: WindowManager, lp: WindowManager.LayoutParams, restScale: Float) {
+        if (trashView != null) return
+        val newTrash = roundIconView(context, lp.width, R.drawable.ic_close_bubble, 0xE6D32F2F.toInt()).apply {
+            contentDescription = context.getString(R.string.quick_pick_remove_desc)
+        }
+        newTrash.alpha = 0f
+        newTrash.scaleX = restScale * 0.5f
+        newTrash.scaleY = restScale * 0.5f
+        runCatching { wm.addView(newTrash, lp) }.onSuccess {
+            trashView = newTrash
+            newTrash.animate().alpha(1f).scaleX(restScale).scaleY(restScale).setDuration(TRASH_IN_MS)
+                .setInterpolator(OvershootInterpolator())
+        }
+    }
+
+    /** Shrinks the ✕ target away first, then takes it out of the window manager. */
+    private fun hideTrash(wm: WindowManager, lp: WindowManager.LayoutParams) {
+        val t = trashView ?: return
+        trashView = null
+        // Faded as a window (LayoutParams.alpha), not only as a view: with only the view at alpha 0, removing the
+        // window showed the full target again for a frame (owner, 2026-10-11, frame by frame on a phone).
+        t.animate().cancel()
+        val fade = WindowManager.LayoutParams().apply { copyFrom(lp) }
+        val fromScale = t.scaleX
+        ValueAnimator.ofFloat(1f, 0f).apply {
+            duration = TRASH_OUT_MS
+            addUpdateListener { a ->
+                val v = a.animatedValue as Float
+                fade.alpha = v
+                t.scaleX = fromScale * (0.5f + 0.5f * v)
+                t.scaleY = t.scaleX
+                runCatching { wm.updateViewLayout(t, fade) }
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) { runCatching { wm.removeView(t) } }
+            })
+            start()
+        }
+    }
+
+    /** Where the ✕ target's centre is on screen, read back from the attached window; null when not showing. */
+    private fun trashCenter(): Pair<Float, Float>? {
+        val t = trashView ?: return null
+        val loc = IntArray(2)
+        t.getLocationOnScreen(loc)
+        // The window's size, not the view's: right after addView the view has not been laid out yet.
+        val size = t.layoutParams?.width ?: t.width
+        return (loc[0] + size / 2f) to (loc[1] + size / 2f)
+    }
+
+    /**
+     * Dropped on ✕: off for good, or, with AppConfig.peekBubbleReturns, only until the next launch
+     * collapses the list again. The same for the button and the strip.
+     */
+    private fun dropOnTrash() {
+        runCatching {
+            val config = ConfigStore.load(this)
+            if (!config.peekBubbleReturns) ConfigStore.save(this, config.copy(showPeekBubble = false))
+        }
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         // Already showing: leave it exactly where the user dragged it rather than
         // resetting position or stacking a second bubble.
@@ -168,9 +251,8 @@ class QuickPickPeekOverlayService : Service() {
         val marginPx = (MARGIN_DP * density).toInt()
         val tapSlopPx = (TAP_SLOP_DP * density)
         val trashSizePx = (TRASH_SIZE_DP * density).toInt()
-        // The target's window is a little larger than the circle at rest, so the circle can grow when the button is over
-        // it: in a window of its own size the grown circle was cut into a square.
-        val trashWindowPx = (trashSizePx * TRASH_GROW).toInt()
+        val trashParams = trashParams(density)
+        val trashWindowPx = trashParams.width
         val trashRest = trashSizePx / trashWindowPx.toFloat()
         val trashActivateRadiusPx = TRASH_ACTIVATE_RADIUS_DP * density
         val dockZonePx = (DOCK_ZONE_DP * density).toInt()
@@ -228,31 +310,6 @@ class QuickPickPeekOverlayService : Service() {
             }
         }
 
-        // Drop target for drag-to-remove, added only while an actual drag is in progress
-        // (not for a plain tap) — bottom-center, same spot Android's own "remove" targets use.
-        val trashParams = WindowManager.LayoutParams(
-            trashWindowPx,
-            trashWindowPx,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-            y = (TRASH_BOTTOM_MARGIN_DP * density).toInt()
-        }
-        // Read back from the actual attached view instead of computing it from the Gravity/
-        // offset math ourselves — a real Window's resolved on-screen position is the ground
-        // truth; deriving it independently is an easy way to end up off by enough that the
-        // drop point silently never registers as "over the trash".
-        val trashLocation = IntArray(2)
-        fun trashCenter(): Pair<Float, Float>? {
-            val t = trashView ?: return null
-            t.getLocationOnScreen(trashLocation)
-            return (trashLocation[0] + trashWindowPx / 2f) to (trashLocation[1] + trashWindowPx / 2f)
-        }
-
         var downRawX = 0f
         var downRawY = 0f
         var downParamX = 0
@@ -265,30 +322,7 @@ class QuickPickPeekOverlayService : Service() {
         var animator: ValueAnimator? = null
         val easeOut = PathInterpolator(0.2f, 0f, 0f, 1f)
 
-        // Shrinks away first, then leaves the window manager.
-        fun removeTrashView() {
-            val t = trashView ?: return
-            trashView = null
-            // Faded as a window (LayoutParams.alpha), not only as a view: with only the view at alpha 0, removing the
-            // window showed the full target again for a frame (owner, 2026-10-11, frame by frame on a phone).
-            t.animate().cancel()
-            val lp = WindowManager.LayoutParams().apply { copyFrom(trashParams) }
-            val fromScale = t.scaleX
-            ValueAnimator.ofFloat(1f, 0f).apply {
-                duration = TRASH_OUT_MS
-                addUpdateListener { a ->
-                    val v = a.animatedValue as Float
-                    lp.alpha = v
-                    t.scaleX = fromScale * (0.5f + 0.5f * v)
-                    t.scaleY = t.scaleX
-                    runCatching { wm.updateViewLayout(t, lp) }
-                }
-                addListener(object : AnimatorListenerAdapter() {
-                    override fun onAnimationEnd(animation: Animator) { runCatching { wm.removeView(t) } }
-                })
-                start()
-            }
-        }
+        fun removeTrashView() = hideTrash(wm, trashParams)
 
         fun persistPosition() {
             prefs.edit()
@@ -395,19 +429,7 @@ class QuickPickPeekOverlayService : Service() {
                             downParamX = params.x.coerceIn(0, maxX) - dx.roundToInt()
                             view.animate().alpha(bubbleAlpha).scaleX(1f).scaleY(1f).setDuration(UNDOCK_ANIM_MS).start()
                         }
-                        if (trashView == null) {
-                            val newTrash = roundIconView(overlayContext, trashWindowPx, R.drawable.ic_close_bubble, 0xE6D32F2F.toInt()).apply {
-                                contentDescription = context.getString(R.string.quick_pick_remove_desc)
-                            }
-                            newTrash.alpha = 0f
-                            newTrash.scaleX = trashRest * 0.5f
-                            newTrash.scaleY = trashRest * 0.5f
-                            runCatching { wm.addView(newTrash, trashParams) }.onSuccess {
-                                trashView = newTrash
-                                newTrash.animate().alpha(1f).scaleX(trashRest).scaleY(trashRest).setDuration(TRASH_IN_MS)
-                                    .setInterpolator(OvershootInterpolator())
-                            }
-                        }
+                        showTrash(overlayContext, wm, trashParams, trashRest)
                     }
                     if (dragging) {
                         params.x = (downParamX + dx).roundToInt().coerceIn(0, maxX)
@@ -441,10 +463,7 @@ class QuickPickPeekOverlayService : Service() {
                             // that's persisted (or the bubble just comes back on the next minimize
                             // and the removal reads as broken); with peekBubbleReturns on, it's
                             // only gone until the next launch collapses the list again.
-                            runCatching {
-                                val config = ConfigStore.load(this)
-                                if (!config.peekBubbleReturns) ConfigStore.save(this, config.copy(showPeekBubble = false))
-                            }
+                            dropOnTrash()
                             // Swallowed by the trash: into its centre, shrinking and fading, then gone.
                             if (trashAt == null) {
                                 stopSelf()
@@ -495,7 +514,9 @@ class QuickPickPeekOverlayService : Service() {
     /**
      * The edge strip (AppConfig.edgeStrip), shown instead of the round button: a thin line on one
      * edge or both. One tap opens the list, two taps open the starred item, a drag moves it along
-     * the edge (both sides together). No ✕ target: it is turned off in Settings.
+     * the edge (both sides together). Pulled away from the edge it follows the finger and can be
+     * dropped on the same ✕ target as the button (with the same "bring back" setting); let go
+     * anywhere else, it slides back to its edge.
      */
     private fun showStrips(config: AppConfig): Boolean {
         val strip = config.edgeStrip
@@ -515,6 +536,10 @@ class QuickPickPeekOverlayService : Service() {
         val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val startY = prefs.getInt(KEY_STRIP_Y, maxY / 2).coerceIn(0, maxY)
         val tapSlopPx = TAP_SLOP_DP * density
+        val pullPx = STRIP_PULL_DP * density
+        val trashParams = trashParams(density)
+        val trashRest = TRASH_SIZE_DP * density / trashParams.width
+        val trashActivateRadiusPx = TRASH_ACTIVATE_RADIUS_DP * density
         val doubleTapMs = ViewConfiguration.getDoubleTapTimeout().toLong()
 
         val windows = (if (strip.side == 0) listOf(-1, 1) else listOf(strip.side)).map { side ->
@@ -556,24 +581,52 @@ class QuickPickPeekOverlayService : Service() {
         }
 
         var pendingTap: Runnable? = null
-        windows.forEach { (frame, _, params) ->
+        windows.forEachIndexed { index, (frame, line, params) ->
+            val side = if (strip.side == 0) (if (index == 0) -1 else 1) else strip.side
+            var downRawX = 0f
             var downRawY = 0f
             var downY = 0
             var dragging = false
+            var pulled = false
+            var overTrash = false
             frame.setOnTouchListener { v, event ->
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
+                        downRawX = event.rawX
                         downRawY = event.rawY
                         downY = params.y
                         dragging = false
+                        pulled = false
+                        overTrash = false
                     }
                     MotionEvent.ACTION_MOVE -> {
                         val dy = event.rawY - downRawY
-                        if (!dragging && abs(dy) > tapSlopPx) {
+                        // How far from its own edge: towards the middle of the screen for either side.
+                        val away = (event.rawX - downRawX) * -side
+                        if (!dragging && (abs(dy) > tapSlopPx || away > tapSlopPx)) {
                             dragging = true
                             v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                         }
-                        if (dragging) {
+                        if (dragging && !pulled && away > pullPx) {
+                            pulled = true
+                            showTrash(ctx, wm, trashParams, trashRest)
+                        }
+                        if (pulled) {
+                            // Off the edge it moves alone, so the other side's strip stays put.
+                            params.x = away.roundToInt().coerceAtLeast(0)
+                            params.y = (downY + dy).roundToInt().coerceIn(0, maxY)
+                            runCatching { wm.updateViewLayout(frame, params) }
+                            val (cx, cy) = trashCenter() ?: (Float.NaN to Float.NaN)
+                            val now = !cx.isNaN() &&
+                                hypot((event.rawX - cx).toDouble(), (event.rawY - cy).toDouble()) < trashActivateRadiusPx
+                            if (now != overTrash) {
+                                overTrash = now
+                                if (now) v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                line.animate().scaleY(if (now) 0.5f else 1f).setDuration(120).start()
+                                trashView?.animate()?.scaleX(if (now) trashRest * TRASH_GROW else trashRest)
+                                    ?.scaleY(if (now) trashRest * TRASH_GROW else trashRest)?.setDuration(120)?.start()
+                            }
+                        } else if (dragging) {
                             val y = (downY + dy).roundToInt().coerceIn(0, maxY)
                             windows.forEach { (f, _, p) ->
                                 p.y = y
@@ -581,19 +634,47 @@ class QuickPickPeekOverlayService : Service() {
                             }
                         }
                     }
-                    MotionEvent.ACTION_UP -> {
-                        v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                        val waiting = pendingTap
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                        if (pulled) hideTrash(wm, trashParams)
                         when {
-                            dragging -> prefs.edit().putInt(KEY_STRIP_Y, params.y).apply()
-                            waiting != null -> {
-                                handler.removeCallbacks(waiting)
-                                pendingTap = null
-                                openStarred()
+                            pulled && overTrash -> {
+                                dropOnTrash()
+                                stopSelf()
                             }
-                            else -> Runnable { pendingTap = null; openList() }.also {
-                                pendingTap = it
-                                handler.postDelayed(it, doubleTapMs)
+                            pulled -> {
+                                // Back to its edge at the height it was let go, and the other side follows.
+                                val y = params.y
+                                ValueAnimator.ofInt(params.x, 0).apply {
+                                    duration = DOCK_ANIM_MS
+                                    addUpdateListener { a ->
+                                        params.x = a.animatedValue as Int
+                                        runCatching { wm.updateViewLayout(frame, params) }
+                                    }
+                                    start()
+                                }
+                                windows.forEach { (f, _, p) ->
+                                    if (f !== frame) {
+                                        p.y = y
+                                        runCatching { wm.updateViewLayout(f, p) }
+                                    }
+                                }
+                                prefs.edit().putInt(KEY_STRIP_Y, y).apply()
+                            }
+                            dragging -> prefs.edit().putInt(KEY_STRIP_Y, params.y).apply()
+                            event.actionMasked == MotionEvent.ACTION_CANCEL -> Unit
+                            else -> {
+                                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                val waiting = pendingTap
+                                if (waiting != null) {
+                                    handler.removeCallbacks(waiting)
+                                    pendingTap = null
+                                    openStarred()
+                                } else {
+                                    Runnable { pendingTap = null; openList() }.also {
+                                        pendingTap = it
+                                        handler.postDelayed(it, doubleTapMs)
+                                    }
+                                }
                             }
                         }
                     }
