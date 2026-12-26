@@ -1,6 +1,6 @@
-# Not App
+# Not App: Launcher in One Icon
 
-**Not App is not a launcher** — it's a smart shortcut container: one home-screen icon that opens your personal list of apps, URLs, and custom intents. Configure it once, tap it endlessly.
+**Not App is an app launcher that lives in a single icon**: tap it and all your shortcuts open — apps, links, and custom intents. It works like a smart app folder and does not replace your home screen. Configure it once, tap it endlessly.
 
 <a href="https://play.google.com/store/apps/details?id=gift.dhamma.noapp&hl=en"><img alt="Get it on Google Play" src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png" height="80"/></a> <a href="https://f-droid.org/en/packages/gift.dhamma.noapp.droid/"><img alt="Get it on F-Droid" src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png" height="80"/></a> <a href="https://github.com/dhammagift/notApp/releases/latest"><img alt="Get it on GitHub" src="icons/get-it-on-github.png" height="80"/></a>
 
