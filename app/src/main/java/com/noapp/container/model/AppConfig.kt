@@ -64,7 +64,10 @@ data class AppConfig(
     // DIRECT/MIX: which row a plain tap launches (the star), as a ShortcutSlot.targetKey like
     // tileSlot, so the star sits on any row without touching the order. Empty, or a target no row
     // has any more, means the first row: the behaviour before the star could move.
-    val mainSlot: String = ""
+    val mainSlot: String = "",
+    // Settings > Floating button: a thin strip along a screen edge in place of the round button
+    // (issue #13). One tap opens the list, two taps open the starred item.
+    val edgeStrip: EdgeStrip = EdgeStrip()
 ) {
     companion object {
         /**
@@ -76,3 +79,16 @@ data class AppConfig(
         const val TILE_NONE = ""
     }
 }
+
+/**
+ * The edge strip's look. [side]: -1 left, 1 right, 0 both edges. [length] is a fraction of the
+ * screen height, [thickness] in dp. [alpha] may go down to 0: an invisible strip still takes taps.
+ * Where along the edge it sits is dragged on the strip itself and kept with the button's position.
+ */
+data class EdgeStrip(
+    val on: Boolean = false,
+    val side: Int = 1,
+    val length: Float = 0.25f,
+    val thickness: Float = 8f,
+    val alpha: Float = 0.6f
+)

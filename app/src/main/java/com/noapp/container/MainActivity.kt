@@ -41,6 +41,7 @@ import com.noapp.container.model.AppTheme
 import com.noapp.container.model.ShortcutSlot
 import com.noapp.container.model.SlotType
 import com.noapp.container.model.mainIndex
+import com.noapp.container.model.EdgeStrip
 import com.noapp.container.recents.RecentApps
 import com.noapp.container.shortcuts.ActionDispatcher
 import com.noapp.container.shortcuts.EXTRA_OPEN_CONFIG
@@ -166,6 +167,7 @@ class MainActivity : ComponentActivity() {
             var tileSlot by remember { mutableStateOf(initialConfig.tileSlot) }
             // Which row the star marks (AppConfig.mainSlot): what a plain tap opens in Direct and Mix.
             var mainSlot by remember { mutableStateOf(initialConfig.mainSlot) }
+            var edgeStrip by remember { mutableStateOf(initialConfig.edgeStrip) }
             // The one pending Snackbar message, if any — shown by whichever screen is up on its
             // own Scaffold's SnackbarHost (already positioned above its FAB and the system bars),
             // and cleared through onHintShown the moment that screen picks it up. See UiHint.
@@ -180,7 +182,7 @@ class MainActivity : ComponentActivity() {
             // deliberately NOT done here is touching the launcher alias for an icon change — see
             // reconcileLauncherIconOrRestart for why that can only ever happen on a fresh launch.
             fun persist() {
-                val config = AppConfig(mode, slots.toList(), useAllSlotsInDirectMode, iconVariant, showPeekBubble, peekBubbleReturns, peekBubbleSize, peekBubbleAlpha, peekBubbleDockPeek, showRecentApps, theme, tileSlot, mainSlot)
+                val config = AppConfig(mode, slots.toList(), useAllSlotsInDirectMode, iconVariant, showPeekBubble, peekBubbleReturns, peekBubbleSize, peekBubbleAlpha, peekBubbleDockPeek, showRecentApps, theme, tileSlot, mainSlot, edgeStrip)
                 ConfigStore.save(this, config)
                 ShortcutSync.sync(this, mode, slots.toList(), useAllSlotsInDirectMode, slots.mainIndex(mainSlot))
                 DebugLog.log(this, TAG, "persist: done mode=$mode variant=$iconVariant")
@@ -232,6 +234,7 @@ class MainActivity : ComponentActivity() {
                         theme = theme,
                         tileSlot = tileSlot,
                         mainSlot = mainSlot,
+                        edgeStrip = edgeStrip,
                         screen = screen,
                         hint = hint,
                         onHintShown = { shown -> if (hint?.id == shown.id) hint = null },
@@ -294,6 +297,10 @@ class MainActivity : ComponentActivity() {
                             mainSlot = value
                             persist()
                         },
+                        onEdgeStripChanged = { value ->
+                            edgeStrip = value
+                            persist()
+                        },
                         onConfigImported = { imported ->
                             val iconChanged = imported.iconVariant != iconVariant
                             mode = imported.mode
@@ -319,6 +326,7 @@ class MainActivity : ComponentActivity() {
                             // at.
                             tileSlot = imported.tileSlot
                             mainSlot = imported.mainSlot
+                            edgeStrip = imported.edgeStrip
                             persist()
                             if (iconChanged) showHint(getString(R.string.icon_hint_message))
                         }
@@ -594,6 +602,7 @@ private fun NoAppRoot(
     theme: AppTheme,
     tileSlot: String,
     mainSlot: String,
+    edgeStrip: EdgeStrip,
     screen: Screen,
     hint: UiHint?,
     onHintShown: (UiHint) -> Unit,
@@ -611,6 +620,7 @@ private fun NoAppRoot(
     onThemeChanged: (AppTheme) -> Unit,
     onTileSlotChanged: (String) -> Unit,
     onMainSlotChanged: (String) -> Unit,
+    onEdgeStripChanged: (EdgeStrip) -> Unit,
     onConfigImported: (AppConfig) -> Unit
 ) {
     if (screen !is Screen.Config) {
@@ -731,7 +741,7 @@ private fun NoAppRoot(
                 mode = mode, slots = slots.toList(), useAllSlotsInDirectMode = useAllSlotsInDirectMode, iconVariant = iconVariant,
                 showPeekBubble = showPeekBubble, peekBubbleReturns = peekBubbleReturns, peekBubbleSize = peekBubbleSize,
                 peekBubbleAlpha = peekBubbleAlpha, peekBubbleDockPeek = peekBubbleDockPeek, showRecentApps = showRecentApps,
-                theme = theme, tileSlot = tileSlot, mainSlot = mainSlot
+                theme = theme, tileSlot = tileSlot, mainSlot = mainSlot, edgeStrip = edgeStrip
             ),
             spotlight = settingsSpotlight,
             onSpotlightShown = { settingsSpotlight = null },
@@ -747,7 +757,8 @@ private fun NoAppRoot(
             onPeekBubbleDockPeekChanged = onPeekBubbleDockPeekChanged,
             onShowRecentAppsChanged = onShowRecentAppsChanged,
             onThemeChanged = onThemeChanged,
-            onBack = { onScreenChange(Screen.Config) }
+            onBack = { onScreenChange(Screen.Config) },
+            onEdgeStripChanged = onEdgeStripChanged
         )
     }
     }

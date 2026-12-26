@@ -3,6 +3,7 @@ package com.noapp.container
 import com.noapp.container.data.ConfigStore
 import com.noapp.container.model.AppConfig
 import com.noapp.container.model.AppMode
+import com.noapp.container.model.EdgeStrip
 import com.noapp.container.model.ShortcutSlot
 import com.noapp.container.model.SlotType
 import org.junit.Assert.assertEquals
@@ -40,6 +41,15 @@ class ConfigStoreTest {
 
         assertEquals(12, restored.slots.size)
         assertEquals(config, restored)
+    }
+
+    @Test
+    fun `edge strip round trips, and an out-of-range one is clamped`() {
+        val config = AppConfig(edgeStrip = EdgeStrip(on = true, side = 0, length = 0.4f, thickness = 12f, alpha = 0f))
+        assertEquals(config, ConfigStore.fromJson(ConfigStore.toJson(config)))
+
+        val wild = ConfigStore.fromJson("""{"stripOn":true,"stripSide":7,"stripLength":9,"stripThickness":-1,"stripAlpha":3}""")
+        assertEquals(EdgeStrip(on = true, side = 1, length = ConfigStore.STRIP_LENGTH_MAX, thickness = ConfigStore.STRIP_THICKNESS_MIN, alpha = 1f), wild.edgeStrip)
     }
 
     @Test

@@ -96,6 +96,7 @@ import com.noapp.container.icon.IconVariant
 import com.noapp.container.data.ReviewStore
 import com.noapp.container.model.AppConfig
 import com.noapp.container.model.AppTheme
+import com.noapp.container.model.EdgeStrip
 import com.noapp.container.recents.RecentApps
 
 /** An import that is not a Not App config at all, told apart from a file that could not be read. */
@@ -162,7 +163,8 @@ fun SettingsScreen(
     onPeekBubbleDockPeekChanged: (Float) -> Unit,
     onShowRecentAppsChanged: (Boolean) -> Unit,
     onThemeChanged: (AppTheme) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onEdgeStripChanged: (EdgeStrip) -> Unit = {}
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -471,6 +473,21 @@ fun SettingsScreen(
                 }
             )
             HorizontalDivider()
+            // Issue #13: the collapsed list as the round button or as a strip along a screen edge.
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)) {
+                listOf(false, true).forEachIndexed { index, strip ->
+                    SegmentedButton(
+                        selected = config.edgeStrip.on == strip,
+                        onClick = { onEdgeStripChanged(config.edgeStrip.copy(on = strip)) },
+                        shape = SegmentedButtonDefaults.itemShape(index, 2)
+                    ) {
+                        Text(stringResource(if (strip) R.string.settings_peek_style_strip else R.string.settings_peek_style_button))
+                    }
+                }
+            }
+            if (config.edgeStrip.on) {
+                EdgeStripSettings(config.edgeStrip, onEdgeStripChanged)
+            } else {
             ListItem(
                 headlineContent = { Text(stringResource(R.string.settings_peek_bubble_returns)) },
                 supportingContent = { Text(stringResource(R.string.settings_peek_bubble_returns_hint)) },
@@ -519,6 +536,7 @@ fun SettingsScreen(
                     )
                 }
                 PeekBubblePreview(size = sizeDraft, alpha = alphaDraft, dockPeek = dockPeekDraft, modifier = Modifier.padding(start = 12.dp))
+            }
             }
             HorizontalDivider()
             // Open stores have no ratings: Not App Droid has no "Rate app".
@@ -695,3 +713,47 @@ private fun PreviewBubble(size: Dp, alpha: Float, modifier: Modifier = Modifier)
 private const val PEEK_BUBBLE_BASE_DP = 48
 private const val PEEK_DOCK_SCALE = 0.9f
 private const val PEEK_DOCK_ALPHA_FACTOR = 0.6f
+
+/** Settings for the edge strip (AppConfig.edgeStrip): which edge, length, thickness, opacity. */
+@Composable
+private fun EdgeStripSettings(strip: EdgeStrip, onChanged: (EdgeStrip) -> Unit) {
+    // Committed on release, like the button's sliders: each commit persists the config.
+    var lengthDraft by remember(strip.length) { mutableFloatStateOf(strip.length) }
+    var thicknessDraft by remember(strip.thickness) { mutableFloatStateOf(strip.thickness) }
+    var alphaDraft by remember(strip.alpha) { mutableFloatStateOf(strip.alpha) }
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp)) {
+        Text(stringResource(R.string.settings_strip_hint), style = MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.height(8.dp))
+        val sides = listOf(-1 to R.string.settings_strip_left, 0 to R.string.settings_strip_both, 1 to R.string.settings_strip_right)
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            sides.forEachIndexed { index, (side, label) ->
+                SegmentedButton(
+                    selected = strip.side == side,
+                    onClick = { onChanged(strip.copy(side = side)) },
+                    shape = SegmentedButtonDefaults.itemShape(index, sides.size)
+                ) { Text(stringResource(label)) }
+            }
+        }
+        Text(stringResource(R.string.settings_strip_length), style = MaterialTheme.typography.bodyLarge)
+        Slider(
+            value = lengthDraft,
+            onValueChange = { lengthDraft = it },
+            onValueChangeFinished = { onChanged(strip.copy(length = lengthDraft)) },
+            valueRange = ConfigStore.STRIP_LENGTH_MIN..ConfigStore.STRIP_LENGTH_MAX
+        )
+        Text(stringResource(R.string.settings_strip_thickness), style = MaterialTheme.typography.bodyLarge)
+        Slider(
+            value = thicknessDraft,
+            onValueChange = { thicknessDraft = it },
+            onValueChangeFinished = { onChanged(strip.copy(thickness = thicknessDraft)) },
+            valueRange = ConfigStore.STRIP_THICKNESS_MIN..ConfigStore.STRIP_THICKNESS_MAX
+        )
+        Text(stringResource(R.string.settings_strip_alpha), style = MaterialTheme.typography.bodyLarge)
+        Slider(
+            value = alphaDraft,
+            onValueChange = { alphaDraft = it },
+            onValueChangeFinished = { onChanged(strip.copy(alpha = alphaDraft)) },
+            valueRange = 0f..1f
+        )
+    }
+}
