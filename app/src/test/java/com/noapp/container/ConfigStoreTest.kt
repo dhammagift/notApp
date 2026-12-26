@@ -48,7 +48,7 @@ class ConfigStoreTest {
         val config = AppConfig(edgeStrip = EdgeStrip(on = true, side = 0, length = 0.4f, thickness = 12f, alpha = 0f))
         assertEquals(config, ConfigStore.fromJson(ConfigStore.toJson(config)))
 
-        val wild = ConfigStore.fromJson("""{"stripOn":true,"stripSide":7,"stripLength":9,"stripThickness":-1,"stripAlpha":3}""")
+        val wild = ConfigStore.fromJson("""{"slots":[],"stripOn":true,"stripSide":7,"stripLength":9,"stripThickness":-1,"stripAlpha":3}""")
         assertEquals(EdgeStrip(on = true, side = 1, length = ConfigStore.STRIP_LENGTH_MAX, thickness = ConfigStore.STRIP_THICKNESS_MIN, alpha = 1f), wild.edgeStrip)
     }
 
