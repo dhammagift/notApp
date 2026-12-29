@@ -69,7 +69,10 @@ b = lambda e: list(map(int, re.findall(r'\d+', e.get('bounds'))))
 rows = [e for e in nodes if re.search(sys.argv[2], e.get('text', ''))]
 if not rows: sys.exit(1)
 _, y1, _, y2 = b(rows[0])
-sw = [e for e in nodes if e.get('checkable') == 'true' and b(e)[1] <= y2 + 120 and b(e)[3] >= y1 - 40]
+# A whole row is the switch now: the checkable node that holds the headline; else the old look nearby.
+cy = (y1 + y2) // 2
+sw = [e for e in nodes if e.get('checkable') == 'true' and b(e)[1] <= cy <= b(e)[3]] or \
+    [e for e in nodes if e.get('checkable') == 'true' and b(e)[1] <= y2 + 120 and b(e)[3] >= y1 - 40]
 if not sw: sys.exit(1)
 x1, s1, x2, s2 = b(sw[0])
 print((x1 + x2) // 2, (s1 + s2) // 2, sw[0].get('checked'))
@@ -266,8 +269,8 @@ c_bubble() {  # floating button: on (with overlay granted), swipe away -> bubble
   fresh
   adb shell appops set "$PKG" SYSTEM_ALERT_WINDOW allow
   settings || return 1
-  set_switch '^Floating button in List and Mix modes$' on || return 1
-  [ "$(switch_of '^Floating button in List and Mix modes$' | cut -d' ' -f3)" = true ] || { echo "  switch stayed off"; return 1; }
+  set_switch '^Floating button$' on || return 1
+  [ "$(switch_of '^Floating button$' | cut -d' ' -f3)" = true ] || { echo "  switch stayed off"; return 1; }
   home; launch; top | grep -q QuickPickActivity || return 1
   sheet_down
   adb shell dumpsys activity services "$PKG" | grep -q QuickPickPeekOverlayService || { echo "  no bubble service"; return 1; }
@@ -282,21 +285,55 @@ c_bubble() {  # floating button: on (with overlay granted), swipe away -> bubble
 c_bubble_stays_off() {  # N20: after ✕ with "bring back" off, the switch reads off, and stays off after another change
   fresh
   settings || return 1
-  [ "$(switch_of '^Floating button in List and Mix modes$' | cut -d' ' -f3)" = false ] || { echo "  floating button still on"; return 1; }
+  [ "$(switch_of '^Floating button$' | cut -d' ' -f3)" = false ] || { echo "  floating button still on"; return 1; }
   tap_s text '^Dark$' && tap_s text '^System$' || return 1
-  [ "$(switch_of '^Floating button in List and Mix modes$' | cut -d' ' -f3)" = false ]
+  [ "$(switch_of '^Floating button$' | cut -d' ' -f3)" = false ]
 }
 c_bubble_no_stale_start() {  # the button is off (overlay still allowed); a start from anything still holding the old "on" must not show it
   fresh
   adb shell appops set "$PKG" SYSTEM_ALERT_WINDOW allow
   settings || return 1
-  set_switch '^Floating button in List and Mix modes$' off || return 1
+  set_switch '^Floating button$' off || return 1
   home
   adb root >/dev/null 2>&1; sleep 2
   adb shell am startservice -n "$PKG/com.noapp.container.shortcuts.QuickPickPeekOverlayService" >/dev/null 2>&1 || { echo "  could not start the service (no root?)"; return 1; }
   sleep 3
   adb exec-out screencap -p > "$OUT/bubble-stale-start.png"
   ! adb shell dumpsys activity services "$PKG" | grep -q QuickPickPeekOverlayService || { echo "  floating button came back"; return 1; }
+}
+c_strip() {  # edge strip: swipe the list away -> strip; tap -> list; thrown to the left edge, a tap there -> list; Direct: a tap -> item 1; dropped on ✕ -> gone
+  fresh
+  adb shell appops set "$PKG" SYSTEM_ALERT_WINDOW allow
+  settings || return 1
+  set_switch '^Floating button$' on || return 1
+  tap_s text '^Edge strip$' || return 1
+  adb exec-out screencap -p > "$OUT/strip-settings.png"
+  home; launch; top | grep -q QuickPickActivity || return 1
+  sheet_down
+  adb shell dumpsys activity services "$PKG" | grep -q QuickPickPeekOverlayService || { echo "  no strip"; return 1; }
+  adb exec-out screencap -p > "$OUT/strip-right.png"
+  local rx=$((W - $(dp 10))) lx=$(dp 10) y=$((H / 2))
+  adb shell input tap "$rx" "$y"; sleep 3
+  top | grep -q QuickPickActivity || { echo "  right tap: $(top)"; return 1; }
+  sheet_down
+  adb shell input swipe "$rx" "$y" $((W / 4)) "$y" 800; sleep 2
+  adb exec-out screencap -p > "$OUT/strip-left.png"
+  adb shell input tap "$lx" "$y"; sleep 3
+  top | grep -q QuickPickActivity || { echo "  left tap: $(top)"; return 1; }
+  sheet_down
+  config && later
+  tap text '^☰ List$' && wait_for text '^Choose mode$' 8 || return 1
+  tap_s text '^▶ Direct' || return 1
+  has text '^How I get you back' && tap text '^Continue$' && back
+  tap content-desc '^Close$' || back
+  home
+  adb shell dumpsys activity services "$PKG" | grep -q QuickPickPeekOverlayService || { echo "  no strip in Direct"; return 1; }
+  adb shell input tap "$lx" "$y"; sleep 3
+  top | grep -qi contacts || { echo "  Direct tap: $(top)"; return 1; }
+  adb shell input swipe "$lx" "$y" $((W / 2)) $((H - $(dp 64))) 1500; sleep 3
+  ! adb shell dumpsys activity services "$PKG" | grep -q QuickPickPeekOverlayService || { echo "  strip still there after ✕"; return 1; }
+  home
+  config && tap text '^▶ Direct$' && tap_s text '^☰ List' && { tap content-desc '^Close$' || back; }
 }
 c_recents() {  # recent apps row: usage access granted, the switch on, the sheet shows icons before the gear
   fresh
@@ -488,6 +525,7 @@ case_run 22 backup-restore c_backup_restore
 case_run 23 resize-in-editor c_resize_editor
 # Last: it turns on adb root, which the cases before it never ran under.
 case_run 24 floating-button-no-stale-start c_bubble_no_stale_start
+case_run 25 edge-strip c_strip
 
 echo; cat "$OUT/results.txt"
 [ "$fails" = 0 ] || { echo "::error::$fails feature case(s) failed, see out/tour/results.txt"; exit 1; }

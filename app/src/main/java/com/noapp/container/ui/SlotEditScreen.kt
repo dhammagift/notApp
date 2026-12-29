@@ -74,7 +74,7 @@ private val ICON_EMOJI_CHOICES = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SlotEditScreen(mode: AppMode, slot: ShortcutSlot, onSave: (ShortcutSlot) -> Unit, onCancel: () -> Unit) {
+fun SlotEditScreen(mode: AppMode, slot: ShortcutSlot, onSave: (ShortcutSlot) -> Unit, onCancel: () -> Unit, mainIndex: Int = 0) {
     // A slot with no type yet (tapped straight from an empty row, not the "+" menu) defaults
     // to App — by far the most common choice — so it gets the same immediate-picker treatment
     // below instead of landing on the type-selector chips first.
@@ -101,7 +101,7 @@ fun SlotEditScreen(mode: AppMode, slot: ShortcutSlot, onSave: (ShortcutSlot) -> 
     var activityPickerPackage by rememberSaveable { mutableStateOf<String?>(null) }
     var activityPickerAppLabel by rememberSaveable { mutableStateOf("") }
 
-    val title = if (mode != AppMode.LIST && slot.id == 0) {
+    val title = if (mode != AppMode.LIST && slot.id == mainIndex) {
         stringResource(R.string.slot_edit_title_main)
     } else {
         stringResource(R.string.slot_edit_title_item, slot.id + 1)

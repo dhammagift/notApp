@@ -129,6 +129,7 @@ import com.noapp.container.icon.enabledLauncherComponent
 import com.noapp.container.data.PromptStore
 import com.noapp.container.model.AppConfig
 import com.noapp.container.model.AppMode
+import com.noapp.container.model.EdgeStrip
 import com.noapp.container.model.ShortcutSlot
 import com.noapp.container.model.SlotType
 import com.noapp.container.shortcuts.ShortcutSync
@@ -194,10 +195,13 @@ private fun ModePickerDialog(
     peekBubbleAlpha: Float,
     peekBubbleDockPeek: Float,
     peekBubbleReturns: Boolean,
+    // The demo draws the strip in place of the button when the strip is chosen.
+    edgeStrip: EdgeStrip = EdgeStrip(),
     onOpenSetting: (SettingsSpot?) -> Unit,
     slots: List<ShortcutSlot>,
     onModeSelected: (AppMode) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    mainSlot: String = ""
 ) {
     val context = LocalContext.current
     var pendingMode by remember { mutableStateOf<AppMode?>(null) }
@@ -321,6 +325,7 @@ private fun ModePickerDialog(
                             peekBubbleAlpha = peekBubbleAlpha,
                             peekBubbleDockPeek = peekBubbleDockPeek,
                             peekBubbleReturns = peekBubbleReturns,
+                            edgeStrip = edgeStrip,
                             // Inside the dialog: closing it is onDismiss(), and the spot is forwarded to
                             // the Config screen that opened the dialog.
                             onOpenSetting = { spot ->
@@ -328,7 +333,8 @@ private fun ModePickerDialog(
                                 onOpenSetting(spot)
                             },
                             narrowSheet = wideLandscape,
-                            modifier = demoModifier.riseInOnAppear(3, baseDelayMillis = 120)
+                            modifier = demoModifier.riseInOnAppear(3, baseDelayMillis = 120),
+                            mainSlot = mainSlot
                         )
                     }
                     if (wideLandscape) {
@@ -407,6 +413,8 @@ fun ConfigScreen(
     peekBubbleAlpha: Float,
     peekBubbleDockPeek: Float,
     peekBubbleReturns: Boolean,
+    // The demo draws the strip in place of the button when the strip is chosen.
+    edgeStrip: EdgeStrip = EdgeStrip(),
     // Set when the user is coming back from Settings they reached through this demo.
     openPickerOnStart: Boolean,
     // Settings' share button sits where this gear does, so coming back the gear turns out of it.
@@ -423,7 +431,10 @@ fun ConfigScreen(
     onSlotsChanged: (List<ShortcutSlot>) -> Unit,
     // AppConfig.tileSlot: which row's rocket marker is lit, and the only way to move it.
     tileSlot: String,
-    onTileSlotChanged: (String) -> Unit
+    onTileSlotChanged: (String) -> Unit,
+    // AppConfig.mainSlot: which row's star is lit, i.e. what a plain tap opens in Direct and Mix.
+    mainSlot: String = "",
+    onMainSlotChanged: (String) -> Unit = {}
 ) {
     var showFillDialog by remember { mutableStateOf(false) }
     var fabExpanded by remember { mutableStateOf(false) }
@@ -526,6 +537,7 @@ fun ConfigScreen(
                             peekBubbleAlpha = peekBubbleAlpha,
                             peekBubbleDockPeek = peekBubbleDockPeek,
                             peekBubbleReturns = peekBubbleReturns,
+                            edgeStrip = edgeStrip,
                             onOpenSetting = { spot ->
                                 // Close the picker first: the user is going somewhere else, and the
                                 // dialog would otherwise sit on top of the screen they asked for.
@@ -537,7 +549,8 @@ fun ConfigScreen(
                             // bottom is the whole point of it, and it can only show a mode once that
                             // mode IS the current one. Closing is the ✕ or Back, nothing else.
                             onModeSelected = onModeChanged,
-                            onDismiss = { modeDialogVisible = false }
+                            onDismiss = { modeDialogVisible = false },
+                            mainSlot = mainSlot
                         )
                     }
                     TextButton(onClick = { showFillDialog = true }) { Text(stringResource(R.string.config_fill)) }
@@ -628,6 +641,8 @@ fun ConfigScreen(
         val deleteDesc = stringResource(R.string.config_delete_desc)
         val reorderDesc = stringResource(R.string.config_reorder_desc)
         val mainPositionLabel = stringResource(R.string.config_position_main)
+        // By target, not index: while a row is dragged the indexes here run ahead of the saved list.
+        val starKey = mainSlot.takeIf { k -> k.isNotEmpty() && slots.any { it.targetKey == k } }
         Box(Modifier.padding(padding).fillMaxSize()) {
             LazyColumn(
                 Modifier.fillMaxSize(),
@@ -645,7 +660,8 @@ fun ConfigScreen(
                         if (isDragging) snap() else spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow),
                         label = "dragOffset"
                     )
-                    val positionLabel = if (mode != AppMode.LIST && index == 0) mainPositionLabel else stringResource(R.string.common_item_n, index + 1)
+                    val isMain = if (starKey != null) slot.targetKey == starKey else index == 0
+                    val positionLabel = if (mode != AppMode.LIST && isMain) mainPositionLabel else stringResource(R.string.common_item_n, index + 1)
                     // Rows keep their key across edits now, so the state below outlives a reorder: what it
                     // calls has to read the current index and list, not the ones from when it was made.
                     val currentIndex by rememberUpdatedState(index)
@@ -707,9 +723,10 @@ fun ConfigScreen(
                             trailingContent = {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     // Two different facts about a row, so two different markers.
-                                    // The star is "a plain tap opens this item": in DIRECT and MIX that is
-                                    // slot 0, so tapping the star promotes the row to the top rather than
-                                    // storing a second, competing notion of "main".
+                                    // The star is "a plain tap opens this item" in DIRECT and MIX. Like the
+                                    // rocket it marks the item's target (AppConfig.mainSlot), so it sits on any
+                                    // row and the order stays the user's (owner: star no longer tied to the
+                                    // first row). There is always exactly one: no star set means the first row.
                                     // The rocket is "the Quick Settings tile launches this item" — it sits
                                     // on any row and never touches the order.
                                     // Same 24dp as the reorder handle beside them, so the row reads as one
@@ -727,21 +744,18 @@ fun ConfigScreen(
                                     val inactiveTint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
                                     Icon(
                                         painterResource(
-                                            if (index == 0) R.drawable.ic_marker_star
+                                            if (isMain) R.drawable.ic_marker_star
                                             else R.drawable.ic_marker_star_outline
                                         ),
                                         contentDescription = stringResource(R.string.config_main_marker),
-                                        tint = if (index == 0) MaterialTheme.colorScheme.primary else inactiveTint,
+                                        tint = if (isMain) MaterialTheme.colorScheme.primary else inactiveTint,
                                         modifier = Modifier
-                                            .popOnChange(index == 0)
+                                            .popOnChange(isMain)
                                             .size(24.dp)
-                                            .clickable {
+                                            .clickable(enabled = slot.isConfigured) {
                                             view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                                            if (index != 0) {
-                                                val promoted = slots.toMutableList()
-                                                    .also { it.add(0, it.removeAt(index)) }
-                                                onSlotsChanged(promoted.mapIndexed { i, s -> s.copy(id = i) })
-    }
+                                            // Tapping the lit star again changes nothing: one item is always main.
+                                            slot.targetKey?.let { if (!isMain) onMainSlotChanged(it) }
                                         scope.launch {
                                             snackbarHostState.showSnackbar(
                                                 context.getString(R.string.config_main_marker_hint)

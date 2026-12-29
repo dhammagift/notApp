@@ -1,24 +1,31 @@
 <resources>
     <string name="settings_title">Настройки</string>
     <string name="settings_app_icon">Иконка приложения</string>
-    <string name="settings_app_icon_hint">Некоторым лаунчерам нужно время (или возврат на главный экран), чтобы показать новую иконку.</string>
+    <string name="settings_app_icon_hint">Некоторые лаунчеры покажут новую иконку не сразу.</string>
     <string name="settings_theme">Тема</string>
     <string name="settings_theme_system">Системная</string>
     <string name="settings_theme_light">Светлая</string>
     <string name="settings_theme_dark">Тёмная</string>
     <string name="settings_language">Язык</string>
     <string name="settings_use_all_slots">Использовать все слоты шорткатов в режиме Direct</string>
-    <string name="settings_use_all_slots_on">Покажу все 4 ярлыка при долгом нажатии, без «Настроек» — вместо них при открытии я покажу вверху экрана шестерёнку ⚙ на несколько секунд.</string>
-    <string name="settings_use_all_slots_off">Я оставляю один слот под «Настройки».</string>
-    <string name="settings_show_peek_bubble">Плавающая кнопка в режимах List и Mix</string>
-    <string name="settings_show_peek_bubble_hint">Я сворачиваю список в кнопку на экране, если вы смахнёте его вниз, вместо того чтобы просто закрыть.</string>
+    <string name="settings_use_all_slots_on">Все 4 ярлыка по долгому нажатию; при открытии вверху появится ⚙.</string>
+    <string name="settings_use_all_slots_off">Один слот остаётся под «Настройки».</string>
+    <string name="settings_show_peek_bubble">Плавающая кнопка</string>
+    <string name="settings_show_peek_bubble_hint">Смахнутый список становится кнопкой. В Direct она открывает ярлык ★.</string>
     <string name="settings_peek_bubble_returns">Возвращать кнопку после ✕</string>
-    <string name="settings_peek_bubble_returns_hint">Выкл: перетащили кнопку на ✕ — её не будет, пока снова не включите здесь. Вкл: её не будет только до следующего открытия.</string>
+    <string name="settings_peek_bubble_returns_hint">Выкл: после ✕ не вернётся, пока не включите здесь.</string>
     <string name="settings_peek_size">Размер кнопки</string>
     <string name="settings_peek_alpha">Прозрачность кнопки</string>
     <string name="settings_peek_dock_peek">Насколько выглядывает из края</string>
+    <string name="settings_peek_style_button">Кнопка</string>
+    <string name="settings_peek_style_strip">Полоска у края</string>
+    <string name="settings_strip_hint">1 касание: список, 2: ★. Двигайте вдоль края или к другому; бросьте на ✕, чтобы убрать.</string>
+    <string name="settings_strip_length">Длина полоски</string>
+    <string name="settings_strip_thickness">Ширина полоски</string>
+    <string name="settings_strip_alpha">Прозрачность полоски</string>
+    <string name="settings_strip_preview_taps">1× список\n2× ★</string>
     <string name="settings_show_recent_apps">Недавние приложения в режимах List и Mix</string>
-    <string name="settings_show_recent_apps_hint">Если вы хотите видеть недавние приложения отдельно в списке, то мне нужно будет разрешение usage access.</string>
+    <string name="settings_show_recent_apps_hint">Нужен доступ к использованию.</string>
     <string name="settings_usage_access_dialog_title">Доступ к использованию</string>
     <string name="settings_usage_access_dialog_text">Чтобы показывать ряд недавно использованных приложений, мне нужно разрешение \"Доступ к использованию\". Откроются системные настройки — найдите там Not App и включите его.</string>
     <string name="settings_share">Поделиться</string>
@@ -104,13 +111,13 @@
     <string name="mode_demo_opened">Открыто: %1$s</string>
     <string name="config_mode_dialog_title">Выбор режима</string>
     <string name="config_mode_list_desc">Я открываю список ярлыков. А если долго удержите мою иконку — сразу покажу первые 4 ярлыка как шорткаты.</string>
-    <string name="config_mode_direct_desc">Я сразу открываю первый ярлык.</string>
+    <string name="config_mode_direct_desc">Я сразу открываю ярлык со звёздочкой.</string>
     <!-- Слово показывается жирным И цветом-акцентом; следующий за ним суффикс — только жирным, хвост —
          обычным текстом. Разделено так, чтобы акцент был точным в любом языке. -->
     <string name="config_mode_direct_desc_settings">Настройки</string>
     <string name="config_mode_direct_desc_settings_suffix">— по долгому нажатию на мою иконку</string>
     <string name="config_mode_direct_desc_tail">(или включите «Использовать все слоты», чтобы отдать этот слот ярлыку, а настройки открывать шестерёнкой).</string>
-    <string name="config_mode_mix_desc">Я сразу открываю первый ярлык и одновременно показываю список остальных. Долгим нажатием покажу первые 4 ярлыка как шорткаты.</string>
+    <string name="config_mode_mix_desc">Я сразу открываю ярлык со звёздочкой и одновременно показываю список остальных. Долгим нажатием покажу первые 4 ярлыка как шорткаты.</string>
     <string name="config_fill">Заполнить</string>
     <string name="config_settings_desc">Настройки</string>
     <string name="config_add_item_desc">Добавить ярлык</string>
@@ -125,8 +132,8 @@
     <string name="config_cleared_named">Очищено \"%1$s\"</string>
     <string name="config_removed_plain">Удалено: %1$s</string>
 
-    <!-- Звёздочка — пункт, который открывается обычным тапом (в режимах Mix и Direct это первый
-         пункт, поэтому тап по звёздочке поднимает строку наверх). Ракета — пункт, который
+    <!-- Звёздочка — пункт, который открывается обычным тапом (в режимах Mix и Direct; ставится на любой
+         пункт, порядок не меняется). Ракета — пункт, который
          запускает плитка в шторке; на порядок она не влияет. -->
     <string name="config_main_marker">Главный пункт, открывается обычным тапом</string>
     <string name="config_tile_marker">Запускается плиткой в шторке</string>

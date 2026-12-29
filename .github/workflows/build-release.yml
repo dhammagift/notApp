@@ -31,6 +31,11 @@ on:
         required: false
         type: boolean
         default: false
+      testersOnly:
+        description: 'With "version" and "play": only Play closed testing (alpha), no GitHub Release and no tag - F-Droid publishes every vX.Y.Z tag to everyone by itself. The files stay as this run''s artifact. The release is cut from the same commit later: "version" without "play".'
+        required: false
+        type: boolean
+        default: false
       alwaysAskForReview:
         description: 'TEST BUILD ONLY: rating card on every launch, its buttons change nothing. Fails if a version or a Play upload is also given.'
         required: false
@@ -77,6 +82,12 @@ jobs:
         if: inputs.play && inputs.version == ''
         run: |
           echo "play=true needs a version: a test build's versionCode would block every later release on Play." >&2
+          exit 1
+
+      - name: Refuse a testers-only run that sends nothing
+        if: inputs.testersOnly && !(inputs.play && inputs.version != '')
+        run: |
+          echo "testersOnly needs a version and play: it is the Play closed testing upload without the release." >&2
           exit 1
 
       - name: Checkout code
@@ -190,7 +201,7 @@ jobs:
       # no tag, no GitHub Release, nothing permanent. For "let me see what this
       # branch/commit builds into" without cutting a version.
       - name: Upload build artifacts
-        if: github.ref_type != 'tag' && (github.event_name != 'workflow_dispatch' || github.event.inputs.version == '')
+        if: github.ref_type != 'tag' && (github.event_name != 'workflow_dispatch' || github.event.inputs.version == '' || inputs.testersOnly)
         uses: actions/upload-artifact@v4
         with:
           name: NotApp-${{ github.sha }}${{ inputs.alwaysAskForReview && '-TEST-always-review' || '' }}
@@ -198,12 +209,13 @@ jobs:
             NotApp.apk
             NotApp-git.apk
             NotApp.aab
-          retention-days: 14
+            ${{ inputs.testersOnly && 'NotApp-mapping.txt' || '' }}
+          retention-days: ${{ inputs.testersOnly && 90 || 14 }}
 
       # Real release: either a `vX.Y.Z` tag was pushed, or "Run workflow" was given
       # an explicit version to cut a release under.
       - name: Create Release
-        if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && github.event.inputs.version != '')
+        if: github.ref_type == 'tag' || (github.event_name == 'workflow_dispatch' && github.event.inputs.version != '' && !inputs.testersOnly)
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           tag_name: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.version || github.ref_name }}

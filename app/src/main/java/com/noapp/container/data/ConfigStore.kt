@@ -4,6 +4,7 @@ import android.content.Context
 import com.noapp.container.model.AppConfig
 import com.noapp.container.model.AppMode
 import com.noapp.container.model.AppTheme
+import com.noapp.container.model.EdgeStrip
 import com.noapp.container.model.ShortcutSlot
 import com.noapp.container.model.SlotType
 import org.json.JSONArray
@@ -22,6 +23,10 @@ object ConfigStore {
     const val PEEK_ALPHA_MAX = 1f
     const val PEEK_DOCK_MIN = 0.4f
     const val PEEK_DOCK_MAX = 0.85f
+    const val STRIP_LENGTH_MIN = 0.08f
+    const val STRIP_LENGTH_MAX = 0.25f
+    const val STRIP_THICKNESS_MIN = 3f
+    const val STRIP_THICKNESS_MAX = 24f
 
     private const val PREFS_NAME = "no_app_prefs"
     private const val KEY_CONFIG_JSON = "config_json"
@@ -53,6 +58,11 @@ object ConfigStore {
             .put("showRecentApps", config.showRecentApps)
             .put("theme", config.theme.name)
             .put("tileSlot", config.tileSlot)
+            .put("mainSlot", config.mainSlot)
+            .put("stripOn", config.edgeStrip.on)
+            .put("stripLength", config.edgeStrip.length.toDouble())
+            .put("stripThickness", config.edgeStrip.thickness.toDouble())
+            .put("stripAlpha", config.edgeStrip.alpha.toDouble())
             .toString()
     }
 
@@ -105,7 +115,14 @@ object ConfigStore {
             showRecentApps = root.optBoolean("showRecentApps", false),
             theme = runCatching { AppTheme.valueOf(root.optString("theme", AppTheme.SYSTEM.name)) }
                 .getOrDefault(AppTheme.SYSTEM),
-            tileSlot = root.optString("tileSlot", AppConfig.TILE_NONE)
+            tileSlot = root.optString("tileSlot", AppConfig.TILE_NONE),
+            mainSlot = root.optString("mainSlot", ""),
+            edgeStrip = EdgeStrip(
+                on = root.optBoolean("stripOn", false),
+                length = root.optDouble("stripLength", 0.12).toFloat().coerceIn(STRIP_LENGTH_MIN, STRIP_LENGTH_MAX),
+                thickness = root.optDouble("stripThickness", 8.0).toFloat().coerceIn(STRIP_THICKNESS_MIN, STRIP_THICKNESS_MAX),
+                alpha = root.optDouble("stripAlpha", 0.6).toFloat().coerceIn(0f, 1f)
+            )
         )
     }
 

@@ -41,3 +41,7 @@ data class ShortcutSlot(
         fun emptySlots(): List<ShortcutSlot> = (0..4).map { ShortcutSlot(id = it) }
     }
 }
+
+/** Position of the starred row (AppConfig.mainSlot); the first row when no row carries the star. */
+fun List<ShortcutSlot>.mainIndex(mainSlot: String): Int =
+    if (mainSlot.isEmpty()) 0 else indexOfFirst { it.targetKey == mainSlot }.coerceAtLeast(0)

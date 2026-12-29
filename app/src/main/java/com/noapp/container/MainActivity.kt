@@ -40,6 +40,8 @@ import com.noapp.container.model.AppMode
 import com.noapp.container.model.AppTheme
 import com.noapp.container.model.ShortcutSlot
 import com.noapp.container.model.SlotType
+import com.noapp.container.model.mainIndex
+import com.noapp.container.model.EdgeStrip
 import com.noapp.container.recents.RecentApps
 import com.noapp.container.shortcuts.ActionDispatcher
 import com.noapp.container.shortcuts.EXTRA_OPEN_CONFIG
@@ -137,7 +139,7 @@ class MainActivity : ComponentActivity() {
         // never show up in the long-press menu at all until re-synced, and nothing else in
         // this app calls sync() except an actual edit. Runs on ShortcutSync's own thread, so
         // it costs the launch nothing.
-        ShortcutSync.sync(this, initialConfig.mode, initialConfig.slots, initialConfig.useAllSlotsInDirectMode)
+        ShortcutSync.sync(this, initialConfig.mode, initialConfig.slots, initialConfig.useAllSlotsInDirectMode, initialConfig.slots.mainIndex(initialConfig.mainSlot))
         DebugLog.log(this, TAG, "showing Config screen")
         showPeekBubble = initialConfig.showPeekBubble
         // Recreated (a turn, a fold, a theme change): back on the screen that was up, not the list.
@@ -163,6 +165,9 @@ class MainActivity : ComponentActivity() {
             // straight from config by the tile service, which is a separate component with no access
             // to this state.
             var tileSlot by remember { mutableStateOf(initialConfig.tileSlot) }
+            // Which row the star marks (AppConfig.mainSlot): what a plain tap opens in Direct and Mix.
+            var mainSlot by remember { mutableStateOf(initialConfig.mainSlot) }
+            var edgeStrip by remember { mutableStateOf(initialConfig.edgeStrip) }
             // The one pending Snackbar message, if any — shown by whichever screen is up on its
             // own Scaffold's SnackbarHost (already positioned above its FAB and the system bars),
             // and cleared through onHintShown the moment that screen picks it up. See UiHint.
@@ -177,9 +182,9 @@ class MainActivity : ComponentActivity() {
             // deliberately NOT done here is touching the launcher alias for an icon change — see
             // reconcileLauncherIconOrRestart for why that can only ever happen on a fresh launch.
             fun persist() {
-                val config = AppConfig(mode, slots.toList(), useAllSlotsInDirectMode, iconVariant, showPeekBubble, peekBubbleReturns, peekBubbleSize, peekBubbleAlpha, peekBubbleDockPeek, showRecentApps, theme, tileSlot)
+                val config = AppConfig(mode, slots.toList(), useAllSlotsInDirectMode, iconVariant, showPeekBubble, peekBubbleReturns, peekBubbleSize, peekBubbleAlpha, peekBubbleDockPeek, showRecentApps, theme, tileSlot, mainSlot, edgeStrip)
                 ConfigStore.save(this, config)
-                ShortcutSync.sync(this, mode, slots.toList(), useAllSlotsInDirectMode)
+                ShortcutSync.sync(this, mode, slots.toList(), useAllSlotsInDirectMode, slots.mainIndex(mainSlot))
                 DebugLog.log(this, TAG, "persist: done mode=$mode variant=$iconVariant")
             }
 
@@ -228,6 +233,8 @@ class MainActivity : ComponentActivity() {
                         showRecentApps = showRecentApps,
                         theme = theme,
                         tileSlot = tileSlot,
+                        mainSlot = mainSlot,
+                        edgeStrip = edgeStrip,
                         screen = screen,
                         hint = hint,
                         onHintShown = { shown -> if (hint?.id == shown.id) hint = null },
@@ -235,6 +242,9 @@ class MainActivity : ComponentActivity() {
                         onSlotsChanged = { updated ->
                             slots.clear()
                             slots.addAll(updated)
+                            // The starred item is gone (deleted or retargeted): the star falls to the first
+                            // row for good, instead of jumping back if that app is added again later.
+                            if (mainSlot.isNotEmpty() && updated.none { it.targetKey == mainSlot }) mainSlot = ""
                             persist()
                         },
                         onModeChanged = { newMode ->
@@ -283,6 +293,14 @@ class MainActivity : ComponentActivity() {
                             tileSlot = value
                             persist()
                         },
+                        onMainSlotChanged = { value ->
+                            mainSlot = value
+                            persist()
+                        },
+                        onEdgeStripChanged = { value ->
+                            edgeStrip = value
+                            persist()
+                        },
                         onConfigImported = { imported ->
                             val iconChanged = imported.iconVariant != iconVariant
                             mode = imported.mode
@@ -307,6 +325,8 @@ class MainActivity : ComponentActivity() {
                             // assignment travels with the config that describes the slots it points
                             // at.
                             tileSlot = imported.tileSlot
+                            mainSlot = imported.mainSlot
+                            edgeStrip = imported.edgeStrip
                             persist()
                             if (iconChanged) showHint(getString(R.string.icon_hint_message))
                         }
@@ -366,7 +386,7 @@ class MainActivity : ComponentActivity() {
         // The long-press shortcuts are pinned to the enabled alias (see ShortcutSync) — re-pin
         // them to the new one now, even if the relaunch below goes straight to a dispatch and
         // never reaches the Config screen's own sync.
-        ShortcutSync.sync(this, config.mode, config.slots, config.useAllSlotsInDirectMode)
+        ShortcutSync.sync(this, config.mode, config.slots, config.useAllSlotsInDirectMode, config.slots.mainIndex(config.mainSlot))
         DebugLog.log(this, TAG, "launcher alias changed, restarting into a clean task")
         startActivity(
             Intent(intent)
@@ -404,7 +424,7 @@ class MainActivity : ComponentActivity() {
         // repairs the latter) and treat it as a plain tap.
         val ownLaunch = ShortcutSync.isOwnLaunch(this, intent)
         if (!ownLaunch && (intent.hasExtra(EXTRA_TILE_TARGET) || intent.hasExtra(EXTRA_SLOT_ID) || intent.hasExtra(EXTRA_PIN_TARGET))) {
-            ShortcutSync.sync(this, config.mode, config.slots, config.useAllSlotsInDirectMode)
+            ShortcutSync.sync(this, config.mode, config.slots, config.useAllSlotsInDirectMode, config.slots.mainIndex(config.mainSlot))
         }
 
         // The shade tile asked for one specific slot. Mix means what it means everywhere else in the
@@ -442,7 +462,7 @@ class MainActivity : ComponentActivity() {
         // still by position, which is what it shows until then. The sync ties it to that item.
         val explicitId = if (ownLaunch) intent.getIntExtra(EXTRA_SLOT_ID, -1) else -1
         if (explicitId >= 0) {
-            ShortcutSync.sync(this, config.mode, config.slots, config.useAllSlotsInDirectMode)
+            ShortcutSync.sync(this, config.mode, config.slots, config.useAllSlotsInDirectMode, config.slots.mainIndex(config.mainSlot))
             config.slots.getOrNull(explicitId)?.let { ActionDispatcher.execute(this, it) }
             finishWithoutTransition()
             return true
@@ -451,17 +471,19 @@ class MainActivity : ComponentActivity() {
         val isPlainTap = isPlainLauncherTap(intent)
         val isPlainMainTap = (config.mode == AppMode.DIRECT || config.mode == AppMode.MIX) &&
             isPlainTap &&
-            config.slots.getOrNull(0)?.isConfigured == true
+            config.slots.getOrNull(config.slots.mainIndex(config.mainSlot))?.isConfigured == true
         if (isPlainMainTap) {
-            val primary = config.slots.getOrNull(0)
+            val primary = config.slots.getOrNull(config.slots.mainIndex(config.mainSlot))
             primary?.let { ActionDispatcher.execute(this, it) }
             when (config.mode) {
                 // Always shown for Direct, not just when useAllSlotsInDirectMode frees up the
                 // long-press Configure entry — having it appear in some cases but not others was
                 // confusing. Whether Configure also has its own long-press entry is still purely
                 // the toggle's call (see ShortcutSync); this is just an always-available second path.
+                // The floating button or strip, when it is on, stays up as a way back to the starred item.
                 AppMode.DIRECT -> if (Settings.canDrawOverlays(this)) {
                     startService(Intent(this, GearOverlayService::class.java))
+                    if (config.showPeekBubble) startService(Intent(this, QuickPickPeekOverlayService::class.java))
                 }
                 // The sheet is told which item was just launched, so it can leave exactly that one
                 // out of the list instead of guessing which app is on screen (EXTRA_LAUNCHED_TARGET).
@@ -529,12 +551,12 @@ class MainActivity : ComponentActivity() {
         DebugLog.log(this, TAG, "onStop hash=${System.identityHashCode(this)} isFinishing=$isFinishing")
         // Leaving the app from Config/Settings by any route that doesn't close it (Home, Recents,
         // another app, a system Settings page we opened) leaves the floating button behind in
-        // LIST/MIX, same as leaving the list sheet does — the list should be one tap away no
+        // any mode, same as leaving the list sheet does — the list should be one tap away no
         // matter how the app lost the foreground. Not when finishing: a MIX dispatch finishes
         // this Activity right after starting the sheet, which manages the bubble itself.
         if (isFinishing || isChangingConfigurations) return
         val config = ConfigStore.load(this)
-        if ((config.mode == AppMode.LIST || config.mode == AppMode.MIX) && config.showPeekBubble && Settings.canDrawOverlays(this)) {
+        if (config.showPeekBubble && Settings.canDrawOverlays(this)) {
             startService(Intent(this, QuickPickPeekOverlayService::class.java))
         }
     }
@@ -581,6 +603,8 @@ private fun NoAppRoot(
     showRecentApps: Boolean,
     theme: AppTheme,
     tileSlot: String,
+    mainSlot: String,
+    edgeStrip: EdgeStrip,
     screen: Screen,
     hint: UiHint?,
     onHintShown: (UiHint) -> Unit,
@@ -597,6 +621,8 @@ private fun NoAppRoot(
     onShowRecentAppsChanged: (Boolean) -> Unit,
     onThemeChanged: (AppTheme) -> Unit,
     onTileSlotChanged: (String) -> Unit,
+    onMainSlotChanged: (String) -> Unit,
+    onEdgeStripChanged: (EdgeStrip) -> Unit,
     onConfigImported: (AppConfig) -> Unit
 ) {
     if (screen !is Screen.Config) {
@@ -652,6 +678,7 @@ private fun NoAppRoot(
             peekBubbleAlpha = peekBubbleAlpha,
             peekBubbleDockPeek = peekBubbleDockPeek,
             peekBubbleReturns = peekBubbleReturns,
+            edgeStrip = edgeStrip,
             openPickerOnStart = pickerAfterSettings,
             backFromSettings = history.from is Screen.Settings,
             onPickerOpened = { pickerAfterSettings = false },
@@ -674,7 +701,9 @@ private fun NoAppRoot(
             onModeChanged = onModeChanged,
             onSlotsChanged = onSlotsChanged,
             tileSlot = tileSlot,
-            onTileSlotChanged = onTileSlotChanged
+            onTileSlotChanged = onTileSlotChanged,
+            mainSlot = mainSlot,
+            onMainSlotChanged = onMainSlotChanged
         )
 
         is Screen.EditSlot -> SlotEditScreen(
@@ -685,7 +714,8 @@ private fun NoAppRoot(
                 onSlotsChanged(next)
                 onScreenChange(Screen.Config)
             },
-            onCancel = { onScreenChange(Screen.Config) }
+            onCancel = { onScreenChange(Screen.Config) },
+            mainIndex = slots.mainIndex(mainSlot)
         )
 
         is Screen.NewSlot -> {
@@ -714,7 +744,7 @@ private fun NoAppRoot(
                 mode = mode, slots = slots.toList(), useAllSlotsInDirectMode = useAllSlotsInDirectMode, iconVariant = iconVariant,
                 showPeekBubble = showPeekBubble, peekBubbleReturns = peekBubbleReturns, peekBubbleSize = peekBubbleSize,
                 peekBubbleAlpha = peekBubbleAlpha, peekBubbleDockPeek = peekBubbleDockPeek, showRecentApps = showRecentApps,
-                theme = theme, tileSlot = tileSlot
+                theme = theme, tileSlot = tileSlot, mainSlot = mainSlot, edgeStrip = edgeStrip
             ),
             spotlight = settingsSpotlight,
             onSpotlightShown = { settingsSpotlight = null },
@@ -730,7 +760,8 @@ private fun NoAppRoot(
             onPeekBubbleDockPeekChanged = onPeekBubbleDockPeekChanged,
             onShowRecentAppsChanged = onShowRecentAppsChanged,
             onThemeChanged = onThemeChanged,
-            onBack = { onScreenChange(Screen.Config) }
+            onBack = { onScreenChange(Screen.Config) },
+            onEdgeStripChanged = onEdgeStripChanged
         )
     }
     }

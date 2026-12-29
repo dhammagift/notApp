@@ -30,6 +30,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.coerceAtMost
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -96,6 +100,7 @@ import com.noapp.container.icon.IconVariant
 import com.noapp.container.data.ReviewStore
 import com.noapp.container.model.AppConfig
 import com.noapp.container.model.AppTheme
+import com.noapp.container.model.EdgeStrip
 import com.noapp.container.recents.RecentApps
 
 /** An import that is not a Not App config at all, told apart from a file that could not be read. */
@@ -162,7 +167,8 @@ fun SettingsScreen(
     onPeekBubbleDockPeekChanged: (Float) -> Unit,
     onShowRecentAppsChanged: (Boolean) -> Unit,
     onThemeChanged: (AppTheme) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onEdgeStripChanged: (EdgeStrip) -> Unit = {}
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -393,9 +399,20 @@ fun SettingsScreen(
             // All three rows below stay visible in every mode (not just the mode they affect) so
             // Settings doesn't change shape as you switch modes — each one's own copy says which
             // mode(s) it works in instead.
+            // Each switch row toggles from anywhere on it, as in Android's own settings: the Switch only
+            // shows the state, the row (one "switch" for TalkBack) does what the Switch used to.
+            val onUseAllSlots: (Boolean) -> Unit = { turningOn ->
+                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                when {
+                    !turningOn -> onUseAllSlotsInDirectModeChanged(false)
+                    AndroidSettings.canDrawOverlays(context) -> onUseAllSlotsInDirectModeChanged(true)
+                    else -> showOverlayExplainer = true
+                }
+            }
             ListItem(
                 modifier = Modifier
-                    .onGloballyPositioned { useAllSlotsY = it.positionInParent().y.toInt() },
+                    .onGloballyPositioned { useAllSlotsY = it.positionInParent().y.toInt() }
+                    .toggleable(value = config.useAllSlotsInDirectMode, role = Role.Switch, onValueChange = onUseAllSlots),
                 colors = ListItemDefaults.colors(
                     containerColor = spotlightFlash(if (spotlight == SettingsSpot.USE_ALL_SLOTS) flash.value else 0f)
                 ),
@@ -411,80 +428,81 @@ fun SettingsScreen(
                     }
                 },
                 trailingContent = {
-                    Switch(
-                        checked = config.useAllSlotsInDirectMode,
-                        onCheckedChange = { turningOn ->
-                            view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                            when {
-                                !turningOn -> onUseAllSlotsInDirectModeChanged(false)
-                                AndroidSettings.canDrawOverlays(context) -> onUseAllSlotsInDirectModeChanged(true)
-                                else -> showOverlayExplainer = true
-                            }
-                        }
-                    )
+                    Switch(checked = config.useAllSlotsInDirectMode, onCheckedChange = null)
                 }
             )
             HorizontalDivider()
+            val onRecentApps: (Boolean) -> Unit = { turningOn ->
+                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                when {
+                    !turningOn -> onShowRecentAppsChanged(false)
+                    RecentApps.hasUsageAccess(context) -> onShowRecentAppsChanged(true)
+                    else -> showUsageAccessExplainer = true
+                }
+            }
             ListItem(
                 modifier = Modifier
-                    .onGloballyPositioned { recentAppsY = it.positionInParent().y.toInt() },
+                    .onGloballyPositioned { recentAppsY = it.positionInParent().y.toInt() }
+                    .toggleable(value = config.showRecentApps, role = Role.Switch, onValueChange = onRecentApps),
                 colors = ListItemDefaults.colors(
                     containerColor = spotlightFlash(if (spotlight == SettingsSpot.RECENT_APPS) flash.value else 0f)
                 ),
                 headlineContent = { Text(stringResource(R.string.settings_show_recent_apps)) },
                 supportingContent = { Text(stringResource(R.string.settings_show_recent_apps_hint)) },
                 trailingContent = {
-                    Switch(
-                        checked = config.showRecentApps,
-                        onCheckedChange = { turningOn ->
-                            view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                            when {
-                                !turningOn -> onShowRecentAppsChanged(false)
-                                RecentApps.hasUsageAccess(context) -> onShowRecentAppsChanged(true)
-                                else -> showUsageAccessExplainer = true
-                            }
-                        }
-                    )
+                    Switch(checked = config.showRecentApps, onCheckedChange = null)
                 }
             )
             HorizontalDivider()
+            val onFloatingButton: (Boolean) -> Unit = { turningOn ->
+                view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                when {
+                    !turningOn -> onShowPeekBubbleChanged(false)
+                    AndroidSettings.canDrawOverlays(context) -> onShowPeekBubbleChanged(true)
+                    else -> showPeekOverlayExplainer = true
+                }
+            }
             ListItem(
                 modifier = Modifier
-                    .onGloballyPositioned { floatingButtonY = it.positionInParent().y.toInt() },
+                    .onGloballyPositioned { floatingButtonY = it.positionInParent().y.toInt() }
+                    .toggleable(value = config.showPeekBubble, role = Role.Switch, onValueChange = onFloatingButton),
                 colors = ListItemDefaults.colors(
                     containerColor = spotlightFlash(if (spotlight == SettingsSpot.FLOATING_BUTTON) flash.value else 0f)
                 ),
                 headlineContent = { Text(stringResource(R.string.settings_show_peek_bubble)) },
                 supportingContent = { Text(stringResource(R.string.settings_show_peek_bubble_hint)) },
                 trailingContent = {
-                    Switch(
-                        checked = config.showPeekBubble,
-                        onCheckedChange = { turningOn ->
-                            view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                            when {
-                                !turningOn -> onShowPeekBubbleChanged(false)
-                                AndroidSettings.canDrawOverlays(context) -> onShowPeekBubbleChanged(true)
-                                else -> showPeekOverlayExplainer = true
-                            }
-                        }
-                    )
+                    Switch(checked = config.showPeekBubble, onCheckedChange = null)
                 }
             )
             HorizontalDivider()
+            // Issue #13: the collapsed list as the round button or as a strip along a screen edge.
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)) {
+                listOf(false, true).forEachIndexed { index, strip ->
+                    SegmentedButton(
+                        selected = config.edgeStrip.on == strip,
+                        onClick = { onEdgeStripChanged(config.edgeStrip.copy(on = strip)) },
+                        shape = SegmentedButtonDefaults.itemShape(index, 2)
+                    ) {
+                        Text(stringResource(if (strip) R.string.settings_peek_style_strip else R.string.settings_peek_style_button))
+                    }
+                }
+            }
             ListItem(
+                modifier = Modifier.toggleable(value = config.peekBubbleReturns, role = Role.Switch) {
+                    view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                    onPeekBubbleReturnsChanged(it)
+                },
                 headlineContent = { Text(stringResource(R.string.settings_peek_bubble_returns)) },
                 supportingContent = { Text(stringResource(R.string.settings_peek_bubble_returns_hint)) },
                 trailingContent = {
-                    Switch(
-                        checked = config.peekBubbleReturns,
-                        onCheckedChange = {
-                            view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                            onPeekBubbleReturnsChanged(it)
-                        }
-                    )
+                    Switch(checked = config.peekBubbleReturns, onCheckedChange = null)
                 }
             )
             HorizontalDivider()
+            if (config.edgeStrip.on) {
+                EdgeStripSettings(config.edgeStrip, onEdgeStripChanged)
+            } else {
             // Drafts are committed on release, not per tick: each commit persists the config and
             // re-syncs the OS shortcuts, which is far too much for every pixel of a drag. The
             // preview alongside follows the drafts, so what you see is what you'll get.
@@ -519,6 +537,7 @@ fun SettingsScreen(
                     )
                 }
                 PeekBubblePreview(size = sizeDraft, alpha = alphaDraft, dockPeek = dockPeekDraft, modifier = Modifier.padding(start = 12.dp))
+            }
             }
             HorizontalDivider()
             // Open stores have no ratings: Not App Droid has no "Rate app".
@@ -695,3 +714,81 @@ private fun PreviewBubble(size: Dp, alpha: Float, modifier: Modifier = Modifier)
 private const val PEEK_BUBBLE_BASE_DP = 48
 private const val PEEK_DOCK_SCALE = 0.9f
 private const val PEEK_DOCK_ALPHA_FACTOR = 0.6f
+
+/** Settings for the edge strip (AppConfig.edgeStrip): length, width, opacity, beside a preview. */
+@Composable
+private fun EdgeStripSettings(strip: EdgeStrip, onChanged: (EdgeStrip) -> Unit) {
+    // Committed on release, like the button's sliders: each commit persists the config.
+    var lengthDraft by remember(strip.length) { mutableFloatStateOf(strip.length) }
+    var thicknessDraft by remember(strip.thickness) { mutableFloatStateOf(strip.thickness) }
+    var alphaDraft by remember(strip.alpha) { mutableFloatStateOf(strip.alpha) }
+    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp)) {
+        Text(stringResource(R.string.settings_strip_hint), style = MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.settings_strip_length), style = MaterialTheme.typography.bodyLarge)
+                Slider(
+                    value = lengthDraft,
+                    onValueChange = { lengthDraft = it },
+                    onValueChangeFinished = { onChanged(strip.copy(length = lengthDraft)) },
+                    valueRange = ConfigStore.STRIP_LENGTH_MIN..ConfigStore.STRIP_LENGTH_MAX
+                )
+                Text(stringResource(R.string.settings_strip_thickness), style = MaterialTheme.typography.bodyLarge)
+                Slider(
+                    value = thicknessDraft,
+                    onValueChange = { thicknessDraft = it },
+                    onValueChangeFinished = { onChanged(strip.copy(thickness = thicknessDraft)) },
+                    valueRange = ConfigStore.STRIP_THICKNESS_MIN..ConfigStore.STRIP_THICKNESS_MAX
+                )
+                Text(stringResource(R.string.settings_strip_alpha), style = MaterialTheme.typography.bodyLarge)
+                Slider(
+                    value = alphaDraft,
+                    onValueChange = { alphaDraft = it },
+                    onValueChangeFinished = { onChanged(strip.copy(alpha = alphaDraft)) },
+                    valueRange = 0f..1f
+                )
+            }
+            EdgeStripPreview(
+                strip.copy(length = lengthDraft, thickness = thicknessDraft, alpha = alphaDraft),
+                Modifier.padding(start = 12.dp)
+            )
+        }
+    }
+}
+
+/**
+ * The strip on the same backdrop as the button's preview, on the right edge, at the drafted
+ * length, width and opacity in their real size, with what a tap and a double tap do.
+ */
+@Composable
+private fun EdgeStripPreview(strip: EdgeStrip, modifier: Modifier = Modifier) {
+    val height = 220.dp
+    Box(
+        modifier
+            .width(116.dp)
+            .height(height)
+            .clip(RoundedCornerShape(16.dp))
+            .brandWallpaperBackground()
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp))
+    ) {
+        Box(
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .width(strip.thickness.dp)
+                    // Its real length on this screen, as far as the preview holds it (25% of a tall screen may not).
+                    .height((LocalConfiguration.current.screenHeightDp * strip.length).dp.coerceAtMost(height))
+                    .graphicsLayer { alpha = strip.alpha }
+                    .background(Color(PREVIEW_STRIP_COLOR), RoundedCornerShape(strip.thickness.dp / 2))
+            )
+        Text(
+            stringResource(R.string.settings_strip_preview_taps),
+            style = MaterialTheme.typography.labelMedium,
+            color = Color.White,
+            modifier = Modifier.align(Alignment.Center).padding(horizontal = 28.dp)
+        )
+    }
+}
+
+// Mirrors QuickPickPeekOverlayService's STRIP_COLOR.
+private const val PREVIEW_STRIP_COLOR = 0xFF9AA0A6
