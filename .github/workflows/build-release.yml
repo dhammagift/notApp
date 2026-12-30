@@ -41,6 +41,11 @@ on:
         required: false
         type: boolean
         default: false
+      testLab:
+        description: 'TEST BUILD ONLY: after the CI emulator, also run the androidTest checks in Firebase Test Lab, on 2 virtual devices of the 10 a day (shared with dg-apps). Needs the secret TESTLAB_SERVICE_ACCOUNT_JSON.'
+        required: false
+        type: boolean
+        default: false
 
 # A newer test build on the same branch supersedes one still running for it. A release (a tag, or a
 # run with a version) gets a group of its own, so nothing ever cancels it halfway - after the GitHub
@@ -141,6 +146,21 @@ jobs:
       # without a version check. That is how Android 7-9 crashed on Recent apps in 0.6.6.
       - name: Check API levels (lint NewApi)
         run: ./gradlew app:lintDebug -PlintNewApiOnly
+
+      # The debug app and its on-device tests (app/src/androidTest), for the jobs in-app-checks and test-lab.
+      - name: Build on-device tests
+        if: github.ref_type != 'tag' && inputs.version == ''
+        run: ./gradlew app:assembleDebug app:assembleDebugAndroidTest
+
+      - name: Upload on-device tests
+        if: github.ref_type != 'tag' && inputs.version == ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: on-device-tests
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          retention-days: 14
 
       - name: Build Release APK
         run: ./gradlew app:assembleRelease
@@ -383,6 +403,73 @@ jobs:
         with:
           name: feature-tour-api28
           path: out/tour/
+          retention-days: 14
+
+  # app/src/androidTest in the real app, on an emulator here (free), before anything goes to Test Lab.
+  in-app-checks:
+    needs: build
+    if: github.ref_type != 'tag' && (github.event_name != 'workflow_dispatch' || github.event.inputs.version == '')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Get the test APKs
+        uses: actions/download-artifact@v4
+        with:
+          name: on-device-tests
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: In-app checks on API 34
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: bash .github/scripts/in-app-checks.sh
+
+      - name: Upload screenshots and log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: in-app-checks
+          path: out/
+          retention-days: 14
+
+  # The same checks in Firebase Test Lab (project dg-sync-data), only when asked for: the free plan gives 10 virtual
+  # runs a day for all the apps together. Virtual devices only: a phone in English and a tablet in Russian.
+  test-lab:
+    needs: [build, in-app-checks]
+    if: inputs.testLab && github.ref_type != 'tag' && inputs.version == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Get the test APKs
+        uses: actions/download-artifact@v4
+        with:
+          name: on-device-tests
+
+      - name: Run in Test Lab
+        env:
+          TESTLAB_KEY: ${{ secrets.TESTLAB_SERVICE_ACCOUNT_JSON }}
+        run: bash .github/scripts/test-lab.sh
+
+      - name: Upload videos and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-lab
+          path: out/
           retention-days: 14
 
   # The screens drawn on the JVM (Roborazzi, see ScreenSnapshots*), so a UI change can be looked at

@@ -190,7 +190,7 @@ c_fill() {  # fresh install: the Config screen, then Fill with three apps
 c_add_url() {  # FAB -> URL -> the Translate preset ({{word}}) -> Save
   fresh
   tap content-desc '^Add item$' && tap content-desc '^URL$' || return 1
-  wait_for text '^Edit ' 8 || return 1
+  wait_for text '^New item$' 8 || return 1
   local xy; dump && xy=$(find_node text '^WhatsApp$') || return 1
   set -- $xy
   adb shell input swipe $((W - $(dp 20))) "$2" $(dp 20) "$2" 400; sleep 1   # the preset chips scroll sideways
