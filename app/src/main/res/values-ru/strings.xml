@@ -144,6 +144,7 @@
 
     <string name="slot_edit_title_main">Редактирование главного действия</string>
     <string name="slot_edit_title_item">Редактирование ярлыка %1$d</string>
+    <string name="slot_edit_title_new">Новый пункт</string>
     <string name="slot_edit_cancel_desc">Отмена</string>
     <string name="slot_edit_type_label">Тип</string>
     <string name="slot_edit_choose_app">Выбрать приложение</string>

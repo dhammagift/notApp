@@ -719,9 +719,9 @@ private fun NoAppRoot(
         )
 
         is Screen.NewSlot -> {
-            // Fills the first empty gap (e.g. left by Fill or a swipe-delete) before
+            // Fills the first vacant gap (e.g. left by Fill or a swipe-delete) before
             // appending a new row, same as Fill's own fill-in-place-first behavior.
-            val targetIndex = slots.indexOfFirst { !it.isConfigured }.let { if (it < 0) slots.size else it }
+            val targetIndex = slots.indexOfFirst { it.isVacant }.let { if (it < 0) slots.size else it }
             SlotEditScreen(
                 mode = mode,
                 slot = ShortcutSlot(id = targetIndex, type = screen.type),
@@ -734,7 +734,8 @@ private fun NoAppRoot(
                     onSlotsChanged(next)
                     onScreenChange(Screen.Config)
                 },
-                onCancel = { onScreenChange(Screen.Config) }
+                onCancel = { onScreenChange(Screen.Config) },
+                isNew = true
             )
         }
 
