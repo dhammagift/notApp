@@ -901,13 +901,13 @@ fun ConfigScreen(
             maxSelection = MAX_FILL_SELECTION,
             onDismiss = { showFillDialog = false },
             onConfirm = { picks ->
-                // Fills existing empty slots in order first, then appends any leftover picks.
-                // Never overwrites an already-configured slot.
+                // Fills existing vacant slots in order first, then appends any leftover picks.
+                // Never overwrites a slot that is configured or already has a name.
                 val updated = slots.toMutableList()
                 var pickIndex = 0
                 for (i in updated.indices) {
                     if (pickIndex >= picks.size) break
-                    if (!updated[i].isConfigured) {
+                    if (updated[i].isVacant) {
                         val (pkg, appLabel) = picks[pickIndex++]
                         updated[i] = updated[i].copy(type = SlotType.APP, label = appLabel, param = pkg)
                     }

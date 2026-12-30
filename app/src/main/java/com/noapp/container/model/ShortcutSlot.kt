@@ -23,6 +23,9 @@ data class ShortcutSlot(
 ) {
     val isConfigured: Boolean get() = type != null && param.isNotBlank()
 
+    /** Free for "+" and Fill to take. A row the user has already named is not, even with no target yet. */
+    val isVacant: Boolean get() = !isConfigured && label.isBlank()
+
     /**
      * What this slot opens, as a string that survives reordering and reloading: type plus param.
      * Used by AppConfig.tileSlot to mark which row the Quick Settings tile runs (see

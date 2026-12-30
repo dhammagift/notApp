@@ -145,6 +145,7 @@
 
     <string name="slot_edit_title_main">Edit Main action</string>
     <string name="slot_edit_title_item">Edit Item %1$d</string>
+    <string name="slot_edit_title_new">New item</string>
     <string name="slot_edit_cancel_desc">Cancel</string>
     <string name="slot_edit_type_label">Type</string>
     <string name="slot_edit_choose_app">Choose app</string>

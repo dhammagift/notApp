@@ -42,6 +42,7 @@ android {
         applicationId = "gift.dhamma.noapp"
         minSdk = 24
         targetSdk = 36
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // The version to edit, both lines together. versionName is what people see; versionCode is
         // Play's internal ordering number, which must grow with every upload:
         // major*10000 + minor*100 + patch (0.5.1 -> 501). Written out as a number because F-Droid
@@ -128,12 +129,21 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
+
+    // AddItemTest: the real app on the CI emulator and in Test Lab.
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.uiautomator:uiautomator:2.3.0")
 }
 
 // The snapshot tests are a local tool: Robolectric renders real layouts, which needs Layoutlib and a
 // debug manifest, and neither belongs in CI. They are left out of the test run entirely unless asked
 // for, so a green build stays green and stay fast.
 tasks.withType<Test>().configureEach {
+    // Robolectric fetches its Android jar by itself, past Gradle's cache, and Maven Central turns CI runners away
+    // (2026-12-30: two builds in a row). This is Google's own mirror of Central.
+    systemProperty("robolectric.dependency.repo.id", "google-maven-central")
+    systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
     systemProperty("roborazzi.test.record", System.getenv("RENDER_SNAPSHOTS") == "1")
     if (System.getenv("RENDER_SNAPSHOTS") != "1") {
         exclude("**/DemoSnapshots*", "**/ScreenSnapshots*")
